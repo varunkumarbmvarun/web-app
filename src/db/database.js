@@ -15,12 +15,19 @@ const isSupabaseConfigured =
 
 const supabase = isSupabaseConfigured ? createClient(supabaseUrl, supabaseKey) : null;
 
-const LOCAL_DB_PATH = path.join(__dirname, '..', '..', 'data', 'local-db.json');
+const BUNDLED_DB_PATH = path.join(__dirname, '..', '..', 'data', 'local-db.json');
+const LOCAL_DB_PATH = process.env.VERCEL
+  ? path.join('/tmp', 'local-db.json')
+  : BUNDLED_DB_PATH;
 
 function ensureLocalDb() {
   const dir = path.dirname(LOCAL_DB_PATH);
   if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
   if (!fs.existsSync(LOCAL_DB_PATH)) {
+    if (process.env.VERCEL && fs.existsSync(BUNDLED_DB_PATH)) {
+      fs.copyFileSync(BUNDLED_DB_PATH, LOCAL_DB_PATH);
+      return;
+    }
     const initial = {
       users: [],
       admissions: [],
