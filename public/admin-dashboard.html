@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Admin Console | Aurelia Institute</title>
+  <link rel="stylesheet" href="/css/glass.css" />
+</head>
+<body>
+  <div class="bg-orbs">
+    <div class="orb orb-2"></div>
+    <div class="orb orb-3"></div>
+  </div>
+
+  <div class="app-shell">
+    <header class="topbar glass">
+      <a href="/" class="brand">
+        <div class="brand-logo">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#818cf8" stroke-width="2">
+            <rect x="3" y="11" width="18" height="11" rx="2"/>
+            <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <div class="title">Aurelia Institute • Admin Console</div>
+          <p id="adminGreeting">Administrator Dashboard</p>
+        </div>
+      </a>
+      <div class="nav-actions">
+        <span class="badge badge-pending" id="dbModeBadge">DB: Loading</span>
+        <button class="btn btn-sm btn-danger" id="adminLogoutBtn">Logout</button>
+      </div>
+    </header>
+
+    <main class="container">
+      <nav class="tabs-bar glass" id="adminTabs">
+        <button class="tab-btn active" data-tab="adm-overview">Overview</button>
+        <button class="tab-btn" data-tab="adm-admissions">Admissions</button>
+        <button class="tab-btn" data-tab="adm-leaves">Leave Requests</button>
+        <button class="tab-btn" data-tab="adm-fees">Fee Records</button>
+        <button class="tab-btn" data-tab="adm-students">Students</button>
+      </nav>
+
+      <div id="adminGlobalAlert" class="alert"></div>
+
+      <!-- 1. Overview -->
+      <section class="tab-panel active" id="adm-overview">
+        <div class="stats-grid">
+          <div class="stat-card glass">
+            <div class="stat-label">Registered Students</div>
+            <div class="stat-value" id="statStudents">0</div>
+            <div class="stat-sub">Active portal accounts</div>
+          </div>
+          <div class="stat-card glass">
+            <div class="stat-label">Pending Admissions</div>
+            <div class="stat-value" style="color:var(--accent-amber);" id="statPendingAdm">0</div>
+            <div class="stat-sub" id="statApprovedAdm">0 Approved</div>
+          </div>
+          <div class="stat-card glass">
+            <div class="stat-label">Total Fees Collected</div>
+            <div class="stat-value" style="color:var(--accent-emerald);" id="statCollected">₹0</div>
+            <div class="stat-sub" id="statPendingFees">Pending: ₹0</div>
+          </div>
+          <div class="stat-card glass">
+            <div class="stat-label">Pending Leaves</div>
+            <div class="stat-value" style="color:var(--accent-cyan);" id="statPendingLeaves">0</div>
+            <div class="stat-sub">Awaiting review</div>
+          </div>
+        </div>
+
+        <div class="panel-card glass">
+          <h3 class="panel-title">Recent Admission Applications</h3>
+          <div class="table-wrap" style="margin-top:12px;">
+            <table>
+              <thead>
+                <tr>
+                  <th>App No</th>
+                  <th>Student</th>
+                  <th>Course</th>
+                  <th>Score</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody id="recentAdmBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2. Admissions Management -->
+      <section class="tab-panel" id="adm-admissions">
+        <div class="panel-card glass">
+          <h3 class="panel-title">Manage Student Admissions</h3>
+          <p class="panel-sub">Review submitted applications and approve or reject with remarks</p>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>App No</th>
+                  <th>Student</th>
+                  <th>Course & Mode</th>
+                  <th>Academic</th>
+                  <th>Status</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="allAdmissionsBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. Leave Requests Management -->
+      <section class="tab-panel" id="adm-leaves">
+        <div class="panel-card glass">
+          <h3 class="panel-title">Manage Leave Applications</h3>
+          <p class="panel-sub">Approve or reject student leave requests</p>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Ref</th>
+                  <th>Student</th>
+                  <th>Type</th>
+                  <th>Dates</th>
+                  <th>Reason</th>
+                  <th>Status</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="allLeavesBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- 4. Fee Records -->
+      <section class="tab-panel" id="adm-fees">
+        <div class="panel-card glass">
+          <h3 class="panel-title">Student Fee Accounts</h3>
+          <div class="table-wrap" style="margin-top:12px;">
+            <table>
+              <thead>
+                <tr>
+                  <th>Student</th>
+                  <th>Course</th>
+                  <th>Total Fee</th>
+                  <th>Paid</th>
+                  <th>Pending</th>
+                </tr>
+              </thead>
+              <tbody id="allFeeAccountsBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="panel-card glass">
+          <h3 class="panel-title">All Payment Receipts</h3>
+          <div class="table-wrap" style="margin-top:12px;">
+            <table>
+              <thead>
+                <tr>
+                  <th>Receipt No</th>
+                  <th>Student</th>
+                  <th>Amount</th>
+                  <th>Method</th>
+                  <th>Date</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody id="allPaymentsBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- 5. Students Directory -->
+      <section class="tab-panel" id="adm-students">
+        <div class="panel-card glass">
+          <h3 class="panel-title">Registered Students Directory</h3>
+          <div class="table-wrap" style="margin-top:12px;">
+            <table>
+              <thead>
+                <tr>
+                  <th>Name</th>
+                  <th>Email</th>
+                  <th>Course</th>
+                  <th>Admission Status</th>
+                  <th>Joined</th>
+                </tr>
+              </thead>
+              <tbody id="allStudentsBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Admission Details Modal -->
+  <div class="modal-backdrop" id="admDetailModal">
+    <div class="modal-card glass">
+      <div class="modal-header">
+        <h3>Admission Application Details</h3>
+        <button class="btn btn-sm" onclick="closeAdmModal()">Close</button>
+      </div>
+      <div class="kv-grid" id="admDetailBody"></div>
+    </div>
+  </div>
+
+  <script src="/js/api.js"></script>
+  <script src="/js/admin-dashboard.js"></script>
+</body>
+</html>

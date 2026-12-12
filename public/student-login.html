@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Student Login | Aurelia Institute Portal</title>
+  <link rel="stylesheet" href="/css/glass.css" />
+  <style>
+    .auth-wrap {
+      flex: 1;
+      display: grid;
+      place-items: center;
+      padding: 30px 20px;
+    }
+    .auth-card {
+      width: 100%;
+      max-width: 460px;
+      padding: 32px;
+    }
+    .auth-tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      padding: 6px;
+      margin-bottom: 22px;
+    }
+    .demo-box {
+      margin-top: 18px;
+      padding: 12px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 0.82rem;
+      color: var(--text-muted);
+    }
+  </style>
+</head>
+<body>
+  <div class="bg-orbs">
+    <div class="orb orb-1"></div>
+    <div class="orb orb-2"></div>
+  </div>
+
+  <div class="app-shell">
+    <header class="topbar glass">
+      <a href="/" class="brand">
+        <div class="brand-logo">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2">
+            <path d="M22 10v6M2 10l10-5 10 5-10 5z"/>
+            <path d="M6 12v5c3 3 9 3 12 0v-5"/>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <div class="title">Aurelia Institute</div>
+          <p>Student Services Portal</p>
+        </div>
+      </a>
+      <nav class="nav-actions">
+        <a href="/" class="btn btn-sm">Home</a>
+        <a href="/admin-login.html" class="btn btn-sm">Admin Login</a>
+      </nav>
+    </header>
+
+    <main class="auth-wrap">
+      <div class="auth-card glass">
+        <div style="margin-bottom:18px;">
+          <span class="badge badge-info">Student Portal</span>
+          <h2 style="font-size:1.55rem; margin-top:8px;">Welcome, Student</h2>
+          <p style="font-size:0.88rem; color:var(--text-soft);">Sign in or create an account to access admissions, fees, and leave services.</p>
+        </div>
+
+        <div class="auth-tabs glass-subtle">
+          <button type="button" class="tab-btn active" id="tabSignIn">Sign In</button>
+          <button type="button" class="tab-btn" id="tabSignUp">Register</button>
+        </div>
+
+        <div id="authAlert" class="alert"></div>
+
+        <!-- Sign In Form -->
+        <form id="loginForm" novalidate>
+          <div class="form-group" style="margin-bottom:14px;">
+            <label for="loginEmail">Student Email <span class="req">*</span></label>
+            <input type="email" id="loginEmail" placeholder="student@college.edu" required />
+          </div>
+          <div class="form-group" style="margin-bottom:18px;">
+            <label for="loginPassword">Password <span class="req">*</span></label>
+            <input type="password" id="loginPassword" placeholder="Enter your password" required />
+          </div>
+          <button type="submit" class="btn btn-primary" style="width:100%;" id="loginBtn">Sign In to Student Portal</button>
+
+          <div class="demo-box glass-subtle">
+            <div>
+              <strong>Demo Student:</strong><br />
+              <span class="mono">student@college.edu</span> / <span class="mono">Student@123</span>
+            </div>
+            <button type="button" class="btn btn-sm" id="fillDemoStudent">Auto-Fill</button>
+          </div>
+        </form>
+
+        <!-- Register Form -->
+        <form id="registerForm" style="display:none;" novalidate>
+          <div class="form-group" style="margin-bottom:14px;">
+            <label for="regName">Full Name <span class="req">*</span></label>
+            <input type="text" id="regName" placeholder="e.g., Priya Nair" required />
+          </div>
+          <div class="form-group" style="margin-bottom:14px;">
+            <label for="regEmail">Email Address <span class="req">*</span></label>
+            <input type="email" id="regEmail" placeholder="priya@example.com" required />
+          </div>
+          <div class="form-group" style="margin-bottom:18px;">
+            <label for="regPassword">Password (min 6 chars) <span class="req">*</span></label>
+            <input type="password" id="regPassword" placeholder="Create a strong password" required />
+          </div>
+          <button type="submit" class="btn btn-emerald" style="width:100%;" id="regBtn">Create Student Account</button>
+        </form>
+      </div>
+    </main>
+  </div>
+
+  <script src="/js/api.js"></script>
+  <script>
+    // Redirect if already logged in as student
+    const existingUser = AuthStorage.getUser();
+    if (existingUser && existingUser.role === 'student' && AuthStorage.getToken()) {
+      window.location.href = '/student-dashboard.html';
+    }
+
+    const tabSignIn = document.getElementById('tabSignIn');
+    const tabSignUp = document.getElementById('tabSignUp');
+    const loginForm = document.getElementById('loginForm');
+    const registerForm = document.getElementById('registerForm');
+    const alertBox = document.getElementById('authAlert');
+
+    tabSignIn.addEventListener('click', () => {
+      tabSignIn.classList.add('active');
+      tabSignUp.classList.remove('active');
+      loginForm.style.display = 'block';
+      registerForm.style.display = 'none';
+      hideAlert(alertBox);
+    });
+
+    tabSignUp.addEventListener('click', () => {
+      tabSignUp.classList.add('active');
+      tabSignIn.classList.remove('active');
+      registerForm.style.display = 'block';
+      loginForm.style.display = 'none';
+      hideAlert(alertBox);
+    });
+
+    document.getElementById('fillDemoStudent').addEventListener('click', () => {
+      document.getElementById('loginEmail').value = 'student@college.edu';
+      document.getElementById('loginPassword').value = 'Student@123';
+    });
+
+    loginForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      hideAlert(alertBox);
+      const email = document.getElementById('loginEmail').value.trim();
+      const password = document.getElementById('loginPassword').value;
+
+      if (!email || !password) {
+        return showAlert(alertBox, 'Please enter both email and password.');
+      }
+
+      const btn = document.getElementById('loginBtn');
+      btn.disabled = true;
+      btn.textContent = 'Signing in...';
+
+      try {
+        const res = await apiFetch('/api/auth/login', {
+          method: 'POST',
+          body: JSON.stringify({ email, password, role: 'student' }),
+        });
+        AuthStorage.save(res.token, res.user);
+        window.location.href = '/student-dashboard.html';
+      } catch (err) {
+        showAlert(alertBox, err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Sign In to Student Portal';
+      }
+    });
+
+    registerForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      hideAlert(alertBox);
+      const fullName = document.getElementById('regName').value.trim();
+      const email = document.getElementById('regEmail').value.trim();
+      const password = document.getElementById('regPassword').value;
+
+      if (fullName.length < 2) return showAlert(alertBox, 'Full name must be at least 2 characters.');
+      if (!email.includes('@')) return showAlert(alertBox, 'Please enter a valid email address.');
+      if (password.length < 6) return showAlert(alertBox, 'Password must be at least 6 characters.');
+
+      const btn = document.getElementById('regBtn');
+      btn.disabled = true;
+      btn.textContent = 'Creating account...';
+
+      try {
+        const res = await apiFetch('/api/auth/register', {
+          method: 'POST',
+          body: JSON.stringify({ fullName, email, password }),
+        });
+        AuthStorage.save(res.token, res.user);
+        window.location.href = '/student-dashboard.html';
+      } catch (err) {
+        showAlert(alertBox, err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Create Student Account';
+      }
+    });
+  </script>
+</body>
+</html>

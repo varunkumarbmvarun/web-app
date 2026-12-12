@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Aurelia Institute | Integrated College Management & Student Services Portal</title>
+  <link rel="stylesheet" href="/css/glass.css" />
+  <style>
+    .hero {
+      padding: 44px 36px;
+      margin-top: 24px;
+      display: grid;
+      grid-template-columns: 1.25fr 1fr;
+      gap: 32px;
+      align-items: center;
+    }
+    .hero-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.14);
+      border: 1px solid rgba(56, 189, 248, 0.32);
+      color: #bae6fd;
+      font-size: 0.8rem;
+      font-weight: 600;
+      margin-bottom: 16px;
+    }
+    .hero h2 {
+      font-size: clamp(1.9rem, 3.6vw, 2.85rem);
+      line-height: 1.15;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      margin-bottom: 16px;
+    }
+    .hero p {
+      color: var(--text-muted);
+      font-size: 1rem;
+      margin-bottom: 24px;
+    }
+    .portal-cards {
+      display: grid;
+      gap: 16px;
+    }
+    .portal-card {
+      padding: 22px;
+      transition: transform 0.2s ease, border-color 0.2s ease;
+    }
+    .portal-card:hover {
+      transform: translateY(-2px);
+      border-color: rgba(255, 255, 255, 0.32);
+    }
+    .portal-card h3 {
+      font-size: 1.12rem;
+      margin-bottom: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .portal-card p {
+      font-size: 0.88rem;
+      color: var(--text-soft);
+      margin-bottom: 14px;
+    }
+    .features-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 16px;
+      margin-top: 24px;
+    }
+    .feature-box {
+      padding: 22px;
+    }
+    .feature-box h4 {
+      font-size: 1rem;
+      margin-bottom: 6px;
+      color: var(--accent-cyan);
+    }
+    .feature-box p {
+      font-size: 0.86rem;
+      color: var(--text-soft);
+    }
+    @media (max-width: 900px) {
+      .hero { grid-template-columns: 1fr; padding: 28px 22px; }
+      .features-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="bg-orbs">
+    <div class="orb orb-1"></div>
+    <div class="orb orb-2"></div>
+    <div class="orb orb-3"></div>
+  </div>
+
+  <div class="app-shell">
+    <header class="topbar glass">
+      <a href="/" class="brand">
+        <div class="brand-logo">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2">
+            <path d="M22 10v6M2 10l10-5 10 5-10 5z"/>
+            <path d="M6 12v5c3 3 9 3 12 0v-5"/>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <div class="title">Aurelia Institute of Technology</div>
+          <p>Integrated College Management & Student Services</p>
+        </div>
+      </a>
+      <nav class="nav-actions">
+        <a href="/student-login.html" class="btn btn-primary">Student Login</a>
+        <a href="/admin-login.html" class="btn">Admin Login</a>
+      </nav>
+    </header>
+
+    <main class="container">
+      <section class="hero glass">
+        <div>
+          <div class="hero-tag">Academic Year 2026–27 • Cloud Portal</div>
+          <h2>Unified Campus Services in a Modern Glass Workspace</h2>
+          <p>
+            Apply for admissions, pay semester fees with instant digital receipts, submit leave
+            applications, manage your student profile, and track every request in real time.
+          </p>
+          <div style="display:flex; gap:12px; flex-wrap:wrap;">
+            <a href="/student-login.html" class="btn btn-primary">Enter Student Portal</a>
+            <a href="/admin-login.html" class="btn">Administrator Sign In</a>
+          </div>
+        </div>
+
+        <div class="portal-cards">
+          <div class="portal-card glass-subtle">
+            <h3>
+              <span>Student Services Portal</span>
+              <span class="badge badge-info">Students</span>
+            </h3>
+            <p>Online admission & registration, fee calculator & receipts, leave requests, and profile updates.</p>
+            <a href="/student-login.html" class="btn btn-primary btn-sm">Student Login / Register →</a>
+          </div>
+          <div class="portal-card glass-subtle">
+            <h3>
+              <span>Admin Control Center</span>
+              <span class="badge badge-pending">Staff / Admin</span>
+            </h3>
+            <p>Review & approve admissions, manage leave approvals, and audit student fee collections.</p>
+            <a href="/admin-login.html" class="btn btn-sm">Admin Login →</a>
+          </div>
+        </div>
+      </section>
+
+      <section class="features-grid">
+        <div class="feature-box glass">
+          <h4>Admission & Registration</h4>
+          <p>Dynamic course-aware admission form with automatic reference number generation and status tracking.</p>
+        </div>
+        <div class="feature-box glass">
+          <h4>Fee Payment & Receipts</h4>
+          <p>Real-time pending balance calculator with simulated multi-mode payment and instant downloadable receipts.</p>
+        </div>
+        <div class="feature-box glass">
+          <h4>Leave & Profile Management</h4>
+          <p>Validated date-range leave requests with admin approval workflow and self-service profile updates.</p>
+        </div>
+      </section>
+
+      <section class="panel-card glass" style="margin-top:24px;">
+        <h3 class="panel-title">Offered Programs & Fee Structure</h3>
+        <p class="panel-sub">Live course catalog served from the Express backend</p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Program</th>
+                <th>Duration</th>
+                <th>Annual / Program Fee</th>
+              </tr>
+            </thead>
+            <tbody id="coursesBody">
+              <tr><td colspan="3">Loading programs...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="/js/api.js"></script>
+  <script>
+    (async function loadCourses() {
+      try {
+        const data = await apiFetch('/api/courses');
+        const tbody = document.getElementById('coursesBody');
+        tbody.innerHTML = data.courses
+          .map(
+            (c) => `
+            <tr>
+              <td><strong>${escapeHtml(c.name)}</strong></td>
+              <td>${escapeHtml(c.duration)}</td>
+              <td class="mono">${formatINR(c.totalFee)}</td>
+            </tr>`
+          )
+          .join('');
+      } catch (e) {
+        document.getElementById('coursesBody').innerHTML = '<tr><td colspan="3">Unable to load courses.</td></tr>';
+      }
+    })();
+  </script>
+</body>
+</html>

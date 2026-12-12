@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Student Portal | Aurelia Institute</title>
+  <link rel="stylesheet" href="/css/glass.css" />
+  <style>
+    .dynamic-box {
+      grid-column: 1 / -1;
+      padding: 16px;
+      border-radius: var(--radius-md);
+      background: rgba(56, 189, 248, 0.08);
+      border: 1px dashed rgba(56, 189, 248, 0.35);
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+    }
+    .calc-preview {
+      padding: 14px 16px;
+      border-radius: var(--radius-sm);
+      background: rgba(52, 211, 153, 0.1);
+      border: 1px solid rgba(52, 211, 153, 0.28);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 16px;
+    }
+    @media (max-width: 680px) {
+      .dynamic-box { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="bg-orbs">
+    <div class="orb orb-1"></div>
+    <div class="orb orb-2"></div>
+    <div class="orb orb-3"></div>
+  </div>
+
+  <div class="app-shell">
+    <header class="topbar glass">
+      <a href="/" class="brand">
+        <div class="brand-logo">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2">
+            <path d="M22 10v6M2 10l10-5 10 5-10 5z"/>
+            <path d="M6 12v5c3 3 9 3 12 0v-5"/>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <div class="title">Aurelia Institute of Technology</div>
+          <p id="studentGreeting">Student Services Portal</p>
+        </div>
+      </a>
+      <div class="nav-actions">
+        <span class="badge badge-info" id="studentEmailBadge">student@college.edu</span>
+        <button class="btn btn-sm btn-danger" id="logoutBtn">Logout</button>
+      </div>
+    </header>
+
+    <main class="container">
+      <!-- Navigation Tabs -->
+      <nav class="tabs-bar glass" id="studentTabs">
+        <button class="tab-btn active" data-tab="tab-dashboard">Dashboard</button>
+        <button class="tab-btn" data-tab="tab-admission">Admission</button>
+        <button class="tab-btn" data-tab="tab-fees">Fee Payment</button>
+        <button class="tab-btn" data-tab="tab-leave">Leave Application</button>
+        <button class="tab-btn" data-tab="tab-profile">Student Profile</button>
+        <button class="tab-btn" data-tab="tab-status">Application Status</button>
+      </nav>
+
+      <!-- 1. Dashboard Summary -->
+      <section class="tab-panel active" id="tab-dashboard">
+        <div class="stats-grid">
+          <div class="stat-card glass">
+            <div class="stat-label">Admission Status</div>
+            <div class="stat-value" id="dashAdmStatus">—</div>
+            <div class="stat-sub mono" id="dashAdmRef">No application yet</div>
+          </div>
+          <div class="stat-card glass">
+            <div class="stat-label">Total Course Fee</div>
+            <div class="stat-value" id="dashTotalFee">₹0</div>
+            <div class="stat-sub" id="dashCourseName">Not enrolled</div>
+          </div>
+          <div class="stat-card glass">
+            <div class="stat-label">Pending Fee</div>
+            <div class="stat-value" style="color:var(--accent-amber);" id="dashPendingFee">₹0</div>
+            <div class="stat-sub" id="dashPaidFee">Paid: ₹0</div>
+          </div>
+          <div class="stat-card glass">
+            <div class="stat-label">Leave Requests</div>
+            <div class="stat-value" id="dashLeaveCount">0</div>
+            <div class="stat-sub" id="dashLeaveSub">0 Pending • 0 Approved</div>
+          </div>
+        </div>
+
+        <div class="panel-card glass">
+          <h3 class="panel-title">Quick Student Services</h3>
+          <p class="panel-sub">Jump directly to any college service module</p>
+          <div style="display:flex; gap:12px; flex-wrap:wrap;">
+            <button class="btn btn-primary" onclick="switchTab('tab-admission')">Open Admission Form</button>
+            <button class="btn btn-emerald" onclick="switchTab('tab-fees')">Pay Course Fees</button>
+            <button class="btn" onclick="switchTab('tab-leave')">Apply for Leave</button>
+            <button class="btn" onclick="switchTab('tab-profile')">Update Profile</button>
+            <button class="btn" onclick="switchTab('tab-status')">View All Statuses</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2. Admission & Registration -->
+      <section class="tab-panel" id="tab-admission">
+        <div class="panel-card glass">
+          <h3 class="panel-title">Student Admission & Registration Form</h3>
+          <p class="panel-sub">Complete all mandatory fields. Academic fields adapt dynamically to your qualifying exam.</p>
+
+          <div id="admAlert" class="alert"></div>
+
+          <form id="admissionForm" novalidate>
+            <div class="form-grid">
+              <div class="form-group">
+                <label for="admName">Student Name <span class="req">*</span></label>
+                <input type="text" id="admName" required />
+              </div>
+              <div class="form-group">
+                <label for="admDob">Date of Birth <span class="req">*</span></label>
+                <input type="date" id="admDob" required />
+              </div>
+              <div class="form-group">
+                <label for="admGender">Gender <span class="req">*</span></label>
+                <select id="admGender" required>
+                  <option value="">Select Gender</option>
+                  <option value="Male">Male</option>
+                  <option value="Female">Female</option>
+                  <option value="Other">Other</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="admEmail">Email ID <span class="req">*</span></label>
+                <input type="email" id="admEmail" required />
+              </div>
+              <div class="form-group">
+                <label for="admMobile">Mobile Number <span class="req">*</span></label>
+                <input type="tel" id="admMobile" placeholder="10-digit mobile number" required />
+              </div>
+              <div class="form-group">
+                <label for="admStudyMode">Preferred Mode of Study <span class="req">*</span></label>
+                <select id="admStudyMode" required>
+                  <option value="Offline">Offline (On-Campus)</option>
+                  <option value="Online">Online (Hybrid/Remote)</option>
+                </select>
+              </div>
+              <div class="form-group full">
+                <label for="admAddress">Residential Address <span class="req">*</span></label>
+                <textarea id="admAddress" rows="2" placeholder="Full street address, city, state" required></textarea>
+              </div>
+              <div class="form-group">
+                <label for="admQualExam">Qualifying Examination <span class="req">*</span></label>
+                <select id="admQualExam" required>
+                  <option value="">Select Qualifying Exam</option>
+                  <option value="12th / HSC">12th / HSC</option>
+                  <option value="Diploma">Diploma</option>
+                  <option value="Bachelor's Degree">Bachelor's Degree</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="admScore">Percentage / CGPA <span class="req">*</span></label>
+                <input type="text" id="admScore" placeholder="e.g. 88.5% or 8.9 CGPA" required />
+              </div>
+
+              <!-- Dynamic Qualifying Exam Fields -->
+              <div class="dynamic-box" id="dynamicExamBox" style="display:none;"></div>
+
+              <div class="form-group">
+                <label for="admCourse">Course Selection <span class="req">*</span></label>
+                <select id="admCourse" required>
+                  <option value="">Select a Course</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label>Selected Program Fee & Duration</label>
+                <div class="kv-item" id="courseFeePreview">
+                  <span>Course Info</span>
+                  <strong>Select a course to view fee</strong>
+                </div>
+              </div>
+            </div>
+
+            <div style="margin-top:20px;">
+              <button type="submit" class="btn btn-primary" id="admSubmitBtn">Submit Admission Application</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="panel-card glass" id="admSummaryCard" style="display:none;">
+          <h3 class="panel-title">Formatted Application Summary</h3>
+          <p class="panel-sub">Generated with unique reference number</p>
+          <div class="kv-grid" id="admSummaryBody"></div>
+        </div>
+      </section>
+
+      <!-- 3. Fee Payment -->
+      <section class="tab-panel" id="tab-fees">
+        <div class="stats-grid" style="grid-template-columns:repeat(3, minmax(0,1fr));">
+          <div class="stat-card glass">
+            <div class="stat-label">Total Program Fee</div>
+            <div class="stat-value" id="feeTotalVal">₹0</div>
+            <div class="stat-sub" id="feeCourseLabel">—</div>
+          </div>
+          <div class="stat-card glass">
+            <div class="stat-label">Amount Paid</div>
+            <div class="stat-value" style="color:var(--accent-emerald);" id="feePaidVal">₹0</div>
+            <div class="stat-sub">Verified transactions</div>
+          </div>
+          <div class="stat-card glass">
+            <div class="stat-label">Pending Balance</div>
+            <div class="stat-value" style="color:var(--accent-amber);" id="feePendingVal">₹0</div>
+            <div class="stat-sub">Due for current term</div>
+          </div>
+        </div>
+
+        <div class="panel-card glass">
+          <h3 class="panel-title">Make a Fee Payment (Simulated)</h3>
+          <p class="panel-sub">Enter payment amount to dynamically preview your remaining balance</p>
+
+          <div id="feeAlert" class="alert"></div>
+
+          <form id="feeForm" novalidate>
+            <div class="form-grid">
+              <div class="form-group">
+                <label for="payAmount">Payment Amount (₹) <span class="req">*</span></label>
+                <input type="number" id="payAmount" min="1" step="1" placeholder="Enter amount in INR" required />
+              </div>
+              <div class="form-group">
+                <label for="payMethod">Payment Method <span class="req">*</span></label>
+                <select id="payMethod" required>
+                  <option value="UPI">UPI (GPay / PhonePe / BHIM)</option>
+                  <option value="Credit/Debit Card">Credit / Debit Card</option>
+                  <option value="Net Banking">Net Banking</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="calc-preview" style="margin-top:16px;">
+              <span>Remaining Fee After This Payment:</span>
+              <strong class="mono" style="font-size:1.15rem;" id="remainingCalc">₹0</strong>
+            </div>
+
+            <button type="submit" class="btn btn-emerald" id="paySubmitBtn">Process Payment & Generate Receipt</button>
+          </form>
+        </div>
+      </section>
+
+      <!-- 4. Leave Application -->
+      <section class="tab-panel" id="tab-leave">
+        <div class="panel-card glass">
+          <h3 class="panel-title">Submit Leave Application</h3>
+          <p class="panel-sub">End date must be on or after the start date</p>
+
+          <div id="leaveAlert" class="alert"></div>
+
+          <form id="leaveForm" novalidate>
+            <div class="form-grid">
+              <div class="form-group">
+                <label>Student Name</label>
+                <input type="text" id="leaveStudentName" readonly />
+              </div>
+              <div class="form-group">
+                <label for="leaveType">Leave Type <span class="req">*</span></label>
+                <select id="leaveType" required>
+                  <option value="">Select Leave Type</option>
+                  <option value="Medical Leave">Medical Leave</option>
+                  <option value="Personal Leave">Personal Leave</option>
+                  <option value="Academic / On-Duty">Academic / On-Duty</option>
+                  <option value="Family Emergency">Family Emergency</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="leaveStart">Start Date <span class="req">*</span></label>
+                <input type="date" id="leaveStart" required />
+              </div>
+              <div class="form-group">
+                <label for="leaveEnd">End Date <span class="req">*</span></label>
+                <input type="date" id="leaveEnd" required />
+              </div>
+              <div class="form-group full">
+                <label for="leaveReason">Reason for Leave <span class="req">*</span></label>
+                <textarea id="leaveReason" rows="3" placeholder="Provide clear reason for your leave request" required></textarea>
+              </div>
+            </div>
+            <div style="margin-top:18px;">
+              <button type="submit" class="btn btn-primary" id="leaveSubmitBtn">Submit Leave Request</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="panel-card glass">
+          <h3 class="panel-title">My Leave History</h3>
+          <div class="table-wrap" style="margin-top:12px;">
+            <table>
+              <thead>
+                <tr>
+                  <th>Reference</th>
+                  <th>Type</th>
+                  <th>Dates</th>
+                  <th>Reason</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody id="leaveHistoryBody">
+                <tr><td colspan="5">Loading...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- 5. Student Profile -->
+      <section class="tab-panel" id="tab-profile">
+        <div class="panel-card glass">
+          <h3 class="panel-title">Student Profile</h3>
+          <p class="panel-sub">View academic & personal records, and update your contact preferences</p>
+
+          <div class="kv-grid" id="profileDetailsGrid" style="margin-bottom:24px;"></div>
+
+          <h4 style="margin-bottom:12px;">Update Contact & Study Mode</h4>
+          <div id="profileAlert" class="alert"></div>
+
+          <form id="profileForm" novalidate>
+            <div class="form-grid">
+              <div class="form-group">
+                <label for="profMobile">Mobile Number <span class="req">*</span></label>
+                <input type="tel" id="profMobile" required />
+              </div>
+              <div class="form-group">
+                <label for="profStudyMode">Preferred Study Mode <span class="req">*</span></label>
+                <select id="profStudyMode" required>
+                  <option value="Offline">Offline</option>
+                  <option value="Online">Online</option>
+                </select>
+              </div>
+              <div class="form-group full">
+                <label for="profAddress">Residential Address <span class="req">*</span></label>
+                <textarea id="profAddress" rows="2" required></textarea>
+              </div>
+            </div>
+            <div style="margin-top:16px;">
+              <button type="submit" class="btn btn-primary" id="profSubmitBtn">Save Profile Changes</button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <!-- 6. Application & Request Status -->
+      <section class="tab-panel" id="tab-status">
+        <div class="panel-card glass">
+          <h3 class="panel-title">Admission Application Status</h3>
+          <div class="table-wrap" style="margin-top:12px;">
+            <table>
+              <thead>
+                <tr>
+                  <th>Application No</th>
+                  <th>Course</th>
+                  <th>Mode</th>
+                  <th>Submitted</th>
+                  <th>Status</th>
+                  <th>Admin Remarks</th>
+                </tr>
+              </thead>
+              <tbody id="statusAdmBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="panel-card glass">
+          <h3 class="panel-title">Fee Payment Receipts</h3>
+          <div class="table-wrap" style="margin-top:12px;">
+            <table>
+              <thead>
+                <tr>
+                  <th>Receipt No</th>
+                  <th>Amount</th>
+                  <th>Method</th>
+                  <th>Remaining After</th>
+                  <th>Date</th>
+                  <th>Receipt</th>
+                </tr>
+              </thead>
+              <tbody id="statusPayBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="panel-card glass">
+          <h3 class="panel-title">Leave Application Records</h3>
+          <div class="table-wrap" style="margin-top:12px;">
+            <table>
+              <thead>
+                <tr>
+                  <th>Reference</th>
+                  <th>Leave Type</th>
+                  <th>Duration</th>
+                  <th>Status</th>
+                  <th>Admin Remarks</th>
+                </tr>
+              </thead>
+              <tbody id="statusLeaveBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Payment Receipt Modal -->
+  <div class="modal-backdrop" id="receiptModal">
+    <div class="modal-card glass">
+      <div class="modal-header">
+        <div>
+          <h3>Official Fee Payment Receipt</h3>
+          <p style="font-size:0.8rem; color:var(--text-soft);">Aurelia Institute of Technology</p>
+        </div>
+        <button class="btn btn-sm" onclick="closeReceiptModal()">Close</button>
+      </div>
+      <div class="kv-grid" id="receiptModalBody"></div>
+      <div style="margin-top:20px; display:flex; justify-content:flex-end; gap:10px;">
+        <button class="btn btn-primary btn-sm" onclick="window.print()">Print Receipt</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/js/api.js"></script>
+  <script src="/js/student-dashboard.js"></script>
+</body>
+</html>
