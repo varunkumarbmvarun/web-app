@@ -2,510 +2,526 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
-const { createClient } = require('@supabase/supabase-js');
+const { DatabaseSync } = require('node:sqlite');
 
-const supabaseUrl = (process.env.SUPABASE_URL || '').trim();
-const supabaseKey = (process.env.SUPABASE_KEY || '').trim();
+const BUNDLED_DB_PATH = path.join(__dirname, '..', '..', 'data', 'college.db');
+const LEGACY_JSON_PATH = path.join(__dirname, '..', '..', 'data', 'local-db.json');
+const SCHEMA_PATH = path.join(__dirname, '..', '..', 'sqlite_schema.sql');
 
-const isSupabaseConfigured =
-  Boolean(supabaseUrl) &&
-  Boolean(supabaseKey) &&
-  !supabaseUrl.includes('your-project-ref') &&
-  !supabaseKey.includes('your_supabase');
-
-const supabase = isSupabaseConfigured ? createClient(supabaseUrl, supabaseKey) : null;
-
-const BUNDLED_DB_PATH = path.join(__dirname, '..', '..', 'data', 'local-db.json');
-const LOCAL_DB_PATH = process.env.VERCEL
-  ? path.join('/tmp', 'local-db.json')
-  : BUNDLED_DB_PATH;
-
-function ensureLocalDb() {
-  const dir = path.dirname(LOCAL_DB_PATH);
-  if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
-  if (!fs.existsSync(LOCAL_DB_PATH)) {
-    if (process.env.VERCEL && fs.existsSync(BUNDLED_DB_PATH)) {
-      fs.copyFileSync(BUNDLED_DB_PATH, LOCAL_DB_PATH);
-      return;
-    }
-    const initial = {
-      users: [],
-      admissions: [],
-      fee_accounts: [],
-      fee_payments: [],
-      leave_applications: [],
-    };
-    fs.writeFileSync(LOCAL_DB_PATH, JSON.stringify(initial, null, 2));
+function resolveDbPath() {
+  const configured = (process.env.SQLITE_DB_PATH || '').trim();
+  if (configured) {
+    return path.isAbsolute(configured)
+      ? configured
+      : path.resolve(path.join(__dirname, '..', '..'), configured);
   }
+  return process.env.VERCEL ? path.join('/tmp', 'college.db') : BUNDLED_DB_PATH;
 }
 
-function readLocal() {
-  ensureLocalDb();
-  return JSON.parse(fs.readFileSync(LOCAL_DB_PATH, 'utf8'));
-}
+const DB_PATH = resolveDbPath();
 
-function writeLocal(data) {
-  ensureLocalDb();
-  fs.writeFileSync(LOCAL_DB_PATH, JSON.stringify(data, null, 2));
-}
+let sqliteDb = null;
 
 function nowIso() {
   return new Date().toISOString();
 }
 
+function deserializeAdmission(row) {
+  if (!row) return null;
+  let dynamicDetails = {};
+  if (typeof row.dynamic_details === 'string') {
+    try {
+      dynamicDetails = JSON.parse(row.dynamic_details || '{}');
+    } catch {
+      dynamicDetails = {};
+    }
+  } else if (row.dynamic_details && typeof row.dynamic_details === 'object') {
+    dynamicDetails = row.dynamic_details;
+  }
+  return {
+    ...row,
+    dynamic_details: dynamicDetails,
+  };
+}
+
+function migrateFromLegacyJson(conn) {
+  if (!fs.existsSync(LEGACY_JSON_PATH)) return;
+
+  const userCount = conn.prepare('SELECT COUNT(*) AS count FROM users').get().count;
+  if (userCount > 0) return;
+
+  try {
+    const raw = JSON.parse(fs.readFileSync(LEGACY_JSON_PATH, 'utf8'));
+    conn.exec('BEGIN');
+    try {
+      const insertUser = conn.prepare(
+        `INSERT OR IGNORE INTO users (id, email, password_hash, full_name, role, created_at)
+         VALUES (?, ?, ?, ?, ?, ?)`
+      );
+      for (const u of raw.users || []) {
+        insertUser.run(
+          u.id,
+          String(u.email || '').trim().toLowerCase(),
+          u.password_hash,
+          u.full_name,
+          u.role,
+          u.created_at || nowIso()
+        );
+      }
+
+      const insertAdmission = conn.prepare(
+        `INSERT OR IGNORE INTO admissions (
+          id, user_id, application_no, student_name, dob, gender, email, mobile,
+          address, qualifying_exam, academic_score, dynamic_details, course,
+          study_mode, status, admin_remarks, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      );
+      for (const a of raw.admissions || []) {
+        insertAdmission.run(
+          a.id,
+          a.user_id,
+          a.application_no,
+          a.student_name,
+          a.dob,
+          a.gender,
+          a.email,
+          a.mobile,
+          a.address,
+          a.qualifying_exam,
+          a.academic_score,
+          JSON.stringify(a.dynamic_details || {}),
+          a.course,
+          a.study_mode || 'Offline',
+          a.status || 'Pending',
+          a.admin_remarks || '',
+          a.created_at || nowIso(),
+          a.updated_at || nowIso()
+        );
+      }
+
+      const insertFeeAccount = conn.prepare(
+        `INSERT OR IGNORE INTO fee_accounts (id, user_id, course, total_fee, amount_paid, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?)`
+      );
+      for (const f of raw.fee_accounts || []) {
+        insertFeeAccount.run(
+          f.id,
+          f.user_id,
+          f.course,
+          Number(f.total_fee || 0),
+          Number(f.amount_paid || 0),
+          f.updated_at || nowIso()
+        );
+      }
+
+      const insertFeePayment = conn.prepare(
+        `INSERT OR IGNORE INTO fee_payments (
+          id, user_id, receipt_no, amount, payment_method, remaining_after, status, paid_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+      );
+      for (const p of raw.fee_payments || []) {
+        insertFeePayment.run(
+          p.id,
+          p.user_id,
+          p.receipt_no,
+          Number(p.amount),
+          p.payment_method,
+          Number(p.remaining_after),
+          p.status || 'Success',
+          p.paid_at || nowIso()
+        );
+      }
+
+      const insertLeave = conn.prepare(
+        `INSERT OR IGNORE INTO leave_applications (
+          id, user_id, leave_ref, student_name, leave_type, start_date, end_date,
+          reason, status, admin_remarks, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      );
+      for (const l of raw.leave_applications || []) {
+        insertLeave.run(
+          l.id,
+          l.user_id,
+          l.leave_ref,
+          l.student_name,
+          l.leave_type,
+          l.start_date,
+          l.end_date,
+          l.reason,
+          l.status || 'Pending',
+          l.admin_remarks || '',
+          l.created_at || nowIso(),
+          l.updated_at || nowIso()
+        );
+      }
+
+      conn.exec('COMMIT');
+    } catch (err) {
+      conn.exec('ROLLBACK');
+      throw err;
+    }
+  } catch (err) {
+    console.warn('[SQLite migration warning]:', err.message);
+  }
+}
+
+function getDb() {
+  if (sqliteDb) return sqliteDb;
+
+  const dir = path.dirname(DB_PATH);
+  if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+
+  if (process.env.VERCEL && !fs.existsSync(DB_PATH) && fs.existsSync(BUNDLED_DB_PATH)) {
+    fs.copyFileSync(BUNDLED_DB_PATH, DB_PATH);
+  }
+
+  sqliteDb = new DatabaseSync(DB_PATH);
+  sqliteDb.exec('PRAGMA foreign_keys = ON;');
+  sqliteDb.exec('PRAGMA journal_mode = WAL;');
+
+  const schemaSql = fs.readFileSync(SCHEMA_PATH, 'utf8');
+  sqliteDb.exec(schemaSql);
+
+  migrateFromLegacyJson(sqliteDb);
+
+  return sqliteDb;
+}
+
 const db = {
-  mode: isSupabaseConfigured ? 'supabase' : 'local-json',
+  mode: 'sqlite',
 
   // ---------------- USERS ----------------
   async findUserByEmail(email) {
     const normalized = String(email || '').trim().toLowerCase();
-    if (supabase) {
-      const { data, error } = await supabase
-        .from('users')
-        .select('*')
-        .eq('email', normalized)
-        .maybeSingle();
-      if (error) throw error;
-      return data;
-    }
-    const store = readLocal();
-    return store.users.find((u) => u.email === normalized) || null;
+    const conn = getDb();
+    return conn.prepare('SELECT * FROM users WHERE email = ?').get(normalized) || null;
   },
 
   async findUserById(id) {
-    if (supabase) {
-      const { data, error } = await supabase
-        .from('users')
-        .select('id, email, full_name, role, created_at')
-        .eq('id', id)
-        .maybeSingle();
-      if (error) throw error;
-      return data;
-    }
-    const store = readLocal();
-    const u = store.users.find((x) => x.id === id);
-    if (!u) return null;
-    const { password_hash, ...safe } = u;
-    return safe;
+    const conn = getDb();
+    return (
+      conn
+        .prepare('SELECT id, email, full_name, role, created_at FROM users WHERE id = ?')
+        .get(id) || null
+    );
   },
 
   async createUser({ email, passwordHash, fullName, role }) {
     const normalized = String(email).trim().toLowerCase();
-    if (supabase) {
-      const { data, error } = await supabase
-        .from('users')
-        .insert({
-          email: normalized,
-          password_hash: passwordHash,
-          full_name: fullName,
-          role,
-        })
-        .select('id, email, full_name, role, created_at')
-        .single();
-      if (error) throw error;
-      return data;
-    }
-    const store = readLocal();
-    const user = {
-      id: crypto.randomUUID(),
+    const conn = getDb();
+    const id = crypto.randomUUID();
+    const createdAt = nowIso();
+    conn
+      .prepare(
+        `INSERT INTO users (id, email, password_hash, full_name, role, created_at)
+         VALUES (?, ?, ?, ?, ?, ?)`
+      )
+      .run(id, normalized, passwordHash, fullName, role, createdAt);
+    return {
+      id,
       email: normalized,
-      password_hash: passwordHash,
       full_name: fullName,
       role,
-      created_at: nowIso(),
+      created_at: createdAt,
     };
-    store.users.push(user);
-    writeLocal(store);
-    const { password_hash, ...safe } = user;
-    return safe;
   },
 
   async listStudents() {
-    if (supabase) {
-      const { data, error } = await supabase
-        .from('users')
-        .select('id, email, full_name, role, created_at')
-        .eq('role', 'student')
-        .order('created_at', { ascending: false });
-      if (error) throw error;
-      return data || [];
-    }
-    const store = readLocal();
-    return store.users
-      .filter((u) => u.role === 'student')
-      .map(({ password_hash, ...safe }) => safe)
-      .sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+    const conn = getDb();
+    return conn
+      .prepare(
+        `SELECT id, email, full_name, role, created_at
+         FROM users
+         WHERE role = 'student'
+         ORDER BY created_at DESC`
+      )
+      .all();
   },
 
   // ---------------- ADMISSIONS ----------------
   async getAdmissionByUserId(userId) {
-    if (supabase) {
-      const { data, error } = await supabase
-        .from('admissions')
-        .select('*')
-        .eq('user_id', userId)
-        .order('created_at', { ascending: false })
-        .limit(1)
-        .maybeSingle();
-      if (error) throw error;
-      return data;
-    }
-    const store = readLocal();
-    const list = store.admissions
-      .filter((a) => a.user_id === userId)
-      .sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
-    return list[0] || null;
+    const conn = getDb();
+    const row = conn
+      .prepare(
+        `SELECT * FROM admissions
+         WHERE user_id = ?
+         ORDER BY created_at DESC
+         LIMIT 1`
+      )
+      .get(userId);
+    return deserializeAdmission(row);
   },
 
   async getAdmissionById(id) {
-    if (supabase) {
-      const { data, error } = await supabase.from('admissions').select('*').eq('id', id).maybeSingle();
-      if (error) throw error;
-      return data;
-    }
-    const store = readLocal();
-    return store.admissions.find((a) => a.id === id) || null;
+    const conn = getDb();
+    const row = conn.prepare('SELECT * FROM admissions WHERE id = ?').get(id);
+    return deserializeAdmission(row);
   },
 
   async upsertAdmission(userId, payload) {
+    const conn = getDb();
     const existing = await this.getAdmissionByUserId(userId);
-    if (supabase) {
-      if (existing) {
-        const { data, error } = await supabase
-          .from('admissions')
-          .update({
-            ...payload,
-            status: 'Pending',
-            updated_at: nowIso(),
-          })
-          .eq('id', existing.id)
-          .select('*')
-          .single();
-        if (error) throw error;
-        return data;
-      }
-      const { data, error } = await supabase
-        .from('admissions')
-        .insert({
-          user_id: userId,
-          ...payload,
-          status: 'Pending',
-        })
-        .select('*')
-        .single();
-      if (error) throw error;
-      return data;
-    }
-    const store = readLocal();
+    const updatedAt = nowIso();
+
     if (existing) {
-      const idx = store.admissions.findIndex((a) => a.id === existing.id);
-      store.admissions[idx] = {
-        ...store.admissions[idx],
-        ...payload,
-        status: 'Pending',
-        updated_at: nowIso(),
-      };
-      writeLocal(store);
-      return store.admissions[idx];
+      conn
+        .prepare(
+          `UPDATE admissions
+           SET application_no = ?,
+               student_name = ?,
+               dob = ?,
+               gender = ?,
+               email = ?,
+               mobile = ?,
+               address = ?,
+               qualifying_exam = ?,
+               academic_score = ?,
+               dynamic_details = ?,
+               course = ?,
+               study_mode = ?,
+               status = 'Pending',
+               updated_at = ?
+           WHERE id = ?`
+        )
+        .run(
+          payload.application_no,
+          payload.student_name,
+          payload.dob,
+          payload.gender,
+          payload.email,
+          payload.mobile,
+          payload.address,
+          payload.qualifying_exam,
+          payload.academic_score,
+          JSON.stringify(payload.dynamic_details || {}),
+          payload.course,
+          payload.study_mode,
+          updatedAt,
+          existing.id
+        );
+      return this.getAdmissionById(existing.id);
     }
-    const record = {
-      id: crypto.randomUUID(),
-      user_id: userId,
-      ...payload,
-      status: 'Pending',
-      admin_remarks: '',
-      created_at: nowIso(),
-      updated_at: nowIso(),
-    };
-    store.admissions.push(record);
-    writeLocal(store);
-    return record;
+
+    const id = crypto.randomUUID();
+    const createdAt = updatedAt;
+    conn
+      .prepare(
+        `INSERT INTO admissions (
+          id, user_id, application_no, student_name, dob, gender, email, mobile,
+          address, qualifying_exam, academic_score, dynamic_details, course,
+          study_mode, status, admin_remarks, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Pending', '', ?, ?)`
+      )
+      .run(
+        id,
+        userId,
+        payload.application_no,
+        payload.student_name,
+        payload.dob,
+        payload.gender,
+        payload.email,
+        payload.mobile,
+        payload.address,
+        payload.qualifying_exam,
+        payload.academic_score,
+        JSON.stringify(payload.dynamic_details || {}),
+        payload.course,
+        payload.study_mode,
+        createdAt,
+        updatedAt
+      );
+    return this.getAdmissionById(id);
   },
 
   async updateAdmissionProfile(userId, fields) {
     const existing = await this.getAdmissionByUserId(userId);
     if (!existing) return null;
-    if (supabase) {
-      const { data, error } = await supabase
-        .from('admissions')
-        .update({ ...fields, updated_at: nowIso() })
-        .eq('id', existing.id)
-        .select('*')
-        .single();
-      if (error) throw error;
-      return data;
-    }
-    const store = readLocal();
-    const idx = store.admissions.findIndex((a) => a.id === existing.id);
-    store.admissions[idx] = {
-      ...store.admissions[idx],
-      ...fields,
-      updated_at: nowIso(),
-    };
-    writeLocal(store);
-    return store.admissions[idx];
+
+    const conn = getDb();
+    const updatedAt = nowIso();
+    conn
+      .prepare(
+        `UPDATE admissions
+         SET mobile = ?, address = ?, study_mode = ?, updated_at = ?
+         WHERE id = ?`
+      )
+      .run(
+        fields.mobile !== undefined ? fields.mobile : existing.mobile,
+        fields.address !== undefined ? fields.address : existing.address,
+        fields.study_mode !== undefined ? fields.study_mode : existing.study_mode,
+        updatedAt,
+        existing.id
+      );
+
+    return this.getAdmissionById(existing.id);
   },
 
   async listAllAdmissions() {
-    if (supabase) {
-      const { data, error } = await supabase
-        .from('admissions')
-        .select('*')
-        .order('created_at', { ascending: false });
-      if (error) throw error;
-      return data || [];
-    }
-    const store = readLocal();
-    return [...store.admissions].sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+    const conn = getDb();
+    const rows = conn.prepare('SELECT * FROM admissions ORDER BY created_at DESC').all();
+    return rows.map(deserializeAdmission);
   },
 
   async updateAdmissionStatus(id, status, adminRemarks) {
-    if (supabase) {
-      const { data, error } = await supabase
-        .from('admissions')
-        .update({ status, admin_remarks: adminRemarks || '', updated_at: nowIso() })
-        .eq('id', id)
-        .select('*')
-        .maybeSingle();
-      if (error) throw error;
-      return data;
-    }
-    const store = readLocal();
-    const idx = store.admissions.findIndex((a) => a.id === id);
-    if (idx === -1) return null;
-    store.admissions[idx] = {
-      ...store.admissions[idx],
-      status,
-      admin_remarks: adminRemarks || '',
-      updated_at: nowIso(),
-    };
-    writeLocal(store);
-    return store.admissions[idx];
+    const conn = getDb();
+    const existing = await this.getAdmissionById(id);
+    if (!existing) return null;
+
+    const updatedAt = nowIso();
+    conn
+      .prepare(
+        `UPDATE admissions
+         SET status = ?, admin_remarks = ?, updated_at = ?
+         WHERE id = ?`
+      )
+      .run(status, adminRemarks || '', updatedAt, id);
+
+    return this.getAdmissionById(id);
   },
 
   // ---------------- FEES ----------------
   async getFeeAccountByUserId(userId) {
-    if (supabase) {
-      const { data, error } = await supabase
-        .from('fee_accounts')
-        .select('*')
-        .eq('user_id', userId)
-        .maybeSingle();
-      if (error) throw error;
-      return data;
-    }
-    const store = readLocal();
-    return store.fee_accounts.find((f) => f.user_id === userId) || null;
+    const conn = getDb();
+    return conn.prepare('SELECT * FROM fee_accounts WHERE user_id = ?').get(userId) || null;
   },
 
   async upsertFeeAccount(userId, course, totalFee) {
+    const conn = getDb();
     const existing = await this.getFeeAccountByUserId(userId);
-    if (supabase) {
-      if (existing) {
-        const { data, error } = await supabase
-          .from('fee_accounts')
-          .update({ course, total_fee: totalFee, updated_at: nowIso() })
-          .eq('user_id', userId)
-          .select('*')
-          .single();
-        if (error) throw error;
-        return data;
-      }
-      const { data, error } = await supabase
-        .from('fee_accounts')
-        .insert({ user_id: userId, course, total_fee: totalFee, amount_paid: 0 })
-        .select('*')
-        .single();
-      if (error) throw error;
-      return data;
-    }
-    const store = readLocal();
+    const updatedAt = nowIso();
+
     if (existing) {
-      const idx = store.fee_accounts.findIndex((f) => f.user_id === userId);
-      store.fee_accounts[idx] = {
-        ...store.fee_accounts[idx],
-        course,
-        total_fee: totalFee,
-        updated_at: nowIso(),
-      };
-      writeLocal(store);
-      return store.fee_accounts[idx];
+      conn
+        .prepare(
+          `UPDATE fee_accounts
+           SET course = ?, total_fee = ?, updated_at = ?
+           WHERE user_id = ?`
+        )
+        .run(course, Number(totalFee), updatedAt, userId);
+      return this.getFeeAccountByUserId(userId);
     }
-    const acc = {
-      id: crypto.randomUUID(),
-      user_id: userId,
-      course,
-      total_fee: totalFee,
-      amount_paid: 0,
-      updated_at: nowIso(),
-    };
-    store.fee_accounts.push(acc);
-    writeLocal(store);
-    return acc;
+
+    const id = crypto.randomUUID();
+    conn
+      .prepare(
+        `INSERT INTO fee_accounts (id, user_id, course, total_fee, amount_paid, updated_at)
+         VALUES (?, ?, ?, ?, 0, ?)`
+      )
+      .run(id, userId, course, Number(totalFee), updatedAt);
+    return this.getFeeAccountByUserId(userId);
   },
 
   async recordFeePayment({ userId, receiptNo, amount, paymentMethod, newAmountPaid, remainingAfter }) {
-    if (supabase) {
-      const { error: accErr } = await supabase
-        .from('fee_accounts')
-        .update({ amount_paid: newAmountPaid, updated_at: nowIso() })
-        .eq('user_id', userId);
-      if (accErr) throw accErr;
+    const conn = getDb();
+    const id = crypto.randomUUID();
+    const paidAt = nowIso();
 
-      const { data, error } = await supabase
-        .from('fee_payments')
-        .insert({
-          user_id: userId,
-          receipt_no: receiptNo,
-          amount,
-          payment_method: paymentMethod,
-          remaining_after: remainingAfter,
-          status: 'Success',
-        })
-        .select('*')
-        .single();
-      if (error) throw error;
-      return data;
+    conn.exec('BEGIN');
+    try {
+      conn
+        .prepare(
+          `UPDATE fee_accounts
+           SET amount_paid = ?, updated_at = ?
+           WHERE user_id = ?`
+        )
+        .run(Number(newAmountPaid), paidAt, userId);
+
+      conn
+        .prepare(
+          `INSERT INTO fee_payments (
+            id, user_id, receipt_no, amount, payment_method, remaining_after, status, paid_at
+          ) VALUES (?, ?, ?, ?, ?, ?, 'Success', ?)`
+        )
+        .run(
+          id,
+          userId,
+          receiptNo,
+          Number(amount),
+          paymentMethod,
+          Number(remainingAfter),
+          paidAt
+        );
+
+      conn.exec('COMMIT');
+    } catch (err) {
+      conn.exec('ROLLBACK');
+      throw err;
     }
-    const store = readLocal();
-    const idx = store.fee_accounts.findIndex((f) => f.user_id === userId);
-    if (idx !== -1) {
-      store.fee_accounts[idx].amount_paid = newAmountPaid;
-      store.fee_accounts[idx].updated_at = nowIso();
-    }
-    const payment = {
-      id: crypto.randomUUID(),
-      user_id: userId,
-      receipt_no: receiptNo,
-      amount,
-      payment_method: paymentMethod,
-      remaining_after: remainingAfter,
-      status: 'Success',
-      paid_at: nowIso(),
-    };
-    store.fee_payments.push(payment);
-    writeLocal(store);
-    return payment;
+
+    return conn.prepare('SELECT * FROM fee_payments WHERE id = ?').get(id);
   },
 
   async listPaymentsByUserId(userId) {
-    if (supabase) {
-      const { data, error } = await supabase
-        .from('fee_payments')
-        .select('*')
-        .eq('user_id', userId)
-        .order('paid_at', { ascending: false });
-      if (error) throw error;
-      return data || [];
-    }
-    const store = readLocal();
-    return store.fee_payments
-      .filter((p) => p.user_id === userId)
-      .sort((a, b) => new Date(b.paid_at) - new Date(a.paid_at));
+    const conn = getDb();
+    return conn
+      .prepare('SELECT * FROM fee_payments WHERE user_id = ? ORDER BY paid_at DESC')
+      .all(userId);
   },
 
   async listAllFeeAccounts() {
-    if (supabase) {
-      const { data, error } = await supabase
-        .from('fee_accounts')
-        .select('*')
-        .order('updated_at', { ascending: false });
-      if (error) throw error;
-      return data || [];
-    }
-    const store = readLocal();
-    return [...store.fee_accounts];
+    const conn = getDb();
+    return conn.prepare('SELECT * FROM fee_accounts ORDER BY updated_at DESC').all();
   },
 
   async listAllPayments() {
-    if (supabase) {
-      const { data, error } = await supabase
-        .from('fee_payments')
-        .select('*')
-        .order('paid_at', { ascending: false });
-      if (error) throw error;
-      return data || [];
-    }
-    const store = readLocal();
-    return [...store.fee_payments].sort((a, b) => new Date(b.paid_at) - new Date(a.paid_at));
+    const conn = getDb();
+    return conn.prepare('SELECT * FROM fee_payments ORDER BY paid_at DESC').all();
   },
 
   // ---------------- LEAVES ----------------
   async createLeaveApplication(payload) {
-    if (supabase) {
-      const { data, error } = await supabase
-        .from('leave_applications')
-        .insert({ ...payload, status: 'Pending' })
-        .select('*')
-        .single();
-      if (error) throw error;
-      return data;
-    }
-    const store = readLocal();
-    const record = {
-      id: crypto.randomUUID(),
-      ...payload,
-      status: 'Pending',
-      admin_remarks: '',
-      created_at: nowIso(),
-      updated_at: nowIso(),
-    };
-    store.leave_applications.push(record);
-    writeLocal(store);
-    return record;
+    const conn = getDb();
+    const id = crypto.randomUUID();
+    const createdAt = nowIso();
+    conn
+      .prepare(
+        `INSERT INTO leave_applications (
+          id, user_id, leave_ref, student_name, leave_type, start_date, end_date,
+          reason, status, admin_remarks, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'Pending', '', ?, ?)`
+      )
+      .run(
+        id,
+        payload.user_id,
+        payload.leave_ref,
+        payload.student_name,
+        payload.leave_type,
+        payload.start_date,
+        payload.end_date,
+        payload.reason,
+        createdAt,
+        createdAt
+      );
+    return conn.prepare('SELECT * FROM leave_applications WHERE id = ?').get(id);
   },
 
   async listLeavesByUserId(userId) {
-    if (supabase) {
-      const { data, error } = await supabase
-        .from('leave_applications')
-        .select('*')
-        .eq('user_id', userId)
-        .order('created_at', { ascending: false });
-      if (error) throw error;
-      return data || [];
-    }
-    const store = readLocal();
-    return store.leave_applications
-      .filter((l) => l.user_id === userId)
-      .sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+    const conn = getDb();
+    return conn
+      .prepare('SELECT * FROM leave_applications WHERE user_id = ? ORDER BY created_at DESC')
+      .all(userId);
   },
 
   async listAllLeaves() {
-    if (supabase) {
-      const { data, error } = await supabase
-        .from('leave_applications')
-        .select('*')
-        .order('created_at', { ascending: false });
-      if (error) throw error;
-      return data || [];
-    }
-    const store = readLocal();
-    return [...store.leave_applications].sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+    const conn = getDb();
+    return conn.prepare('SELECT * FROM leave_applications ORDER BY created_at DESC').all();
   },
 
   async updateLeaveStatus(id, status, adminRemarks) {
-    if (supabase) {
-      const { data, error } = await supabase
-        .from('leave_applications')
-        .update({ status, admin_remarks: adminRemarks || '', updated_at: nowIso() })
-        .eq('id', id)
-        .select('*')
-        .maybeSingle();
-      if (error) throw error;
-      return data;
-    }
-    const store = readLocal();
-    const idx = store.leave_applications.findIndex((l) => l.id === id);
-    if (idx === -1) return null;
-    store.leave_applications[idx] = {
-      ...store.leave_applications[idx],
-      status,
-      admin_remarks: adminRemarks || '',
-      updated_at: nowIso(),
-    };
-    writeLocal(store);
-    return store.leave_applications[idx];
+    const conn = getDb();
+    const existing = conn.prepare('SELECT * FROM leave_applications WHERE id = ?').get(id);
+    if (!existing) return null;
+
+    const updatedAt = nowIso();
+    conn
+      .prepare(
+        `UPDATE leave_applications
+         SET status = ?, admin_remarks = ?, updated_at = ?
+         WHERE id = ?`
+      )
+      .run(status, adminRemarks || '', updatedAt, id);
+
+    return conn.prepare('SELECT * FROM leave_applications WHERE id = ?').get(id);
   },
 
   // ---------------- SEEDING ----------------
