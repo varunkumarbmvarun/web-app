@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Student Login | JYOTHY INSTITUTE OF TECHNOLOGY Portal</title>
-  <link rel="stylesheet" href="/css/glass.css" />
+  <link rel="stylesheet" href="css/glass.css" />
   <style>
     .auth-wrap {
       flex: 1;
@@ -44,7 +44,7 @@
 
   <div class="app-shell">
     <header class="topbar glass">
-      <a href="/" class="brand">
+      <a href="./" class="brand">
         <div class="brand-logo">
           <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2">
             <path d="M22 10v6M2 10l10-5 10 5-10 5z"/>
@@ -57,8 +57,8 @@
         </div>
       </a>
       <nav class="nav-actions">
-        <a href="/" class="btn btn-sm">Home</a>
-        <a href="/admin-login.html" class="btn btn-sm">Admin Login</a>
+        <a href="./" class="btn btn-sm">Home</a>
+        <a href="admin-login.html" class="btn btn-sm">Admin Login</a>
       </nav>
     </header>
 
@@ -118,98 +118,97 @@
     </main>
   </div>
 
-  <script src="/js/api.js"></script>
+  <script src="https://code.jquery.com/jquery-3.7.1.min.js" integrity="sha256-/JqT3SQfawRcv/BIHPThkBvs0OEvtFFmqPF/lYI/Cxo=" crossorigin="anonymous"></script>
+  <script src="js/api.js"></script>
   <script>
-    // Redirect if already logged in as student
-    const existingUser = AuthStorage.getUser();
-    if (existingUser && existingUser.role === 'student' && AuthStorage.getToken()) {
-      window.location.href = '/student-dashboard.html';
-    }
-
-    const tabSignIn = document.getElementById('tabSignIn');
-    const tabSignUp = document.getElementById('tabSignUp');
-    const loginForm = document.getElementById('loginForm');
-    const registerForm = document.getElementById('registerForm');
-    const alertBox = document.getElementById('authAlert');
-
-    tabSignIn.addEventListener('click', () => {
-      tabSignIn.classList.add('active');
-      tabSignUp.classList.remove('active');
-      loginForm.style.display = 'block';
-      registerForm.style.display = 'none';
-      hideAlert(alertBox);
-    });
-
-    tabSignUp.addEventListener('click', () => {
-      tabSignUp.classList.add('active');
-      tabSignIn.classList.remove('active');
-      registerForm.style.display = 'block';
-      loginForm.style.display = 'none';
-      hideAlert(alertBox);
-    });
-
-    document.getElementById('fillDemoStudent').addEventListener('click', () => {
-      document.getElementById('loginEmail').value = 'student@college.edu';
-      document.getElementById('loginPassword').value = 'Student@123';
-    });
-
-    loginForm.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      hideAlert(alertBox);
-      const email = document.getElementById('loginEmail').value.trim();
-      const password = document.getElementById('loginPassword').value;
-
-      if (!email || !password) {
-        return showAlert(alertBox, 'Please enter both email and password.');
+    $(function () {
+      const existingUser = AuthStorage.getUser();
+      if (existingUser && existingUser.role === 'student' && AuthStorage.getToken()) {
+        window.location.href = 'student-dashboard.html';
+        return;
       }
 
-      const btn = document.getElementById('loginBtn');
-      btn.disabled = true;
-      btn.textContent = 'Signing in...';
+      const $tabSignIn = $('#tabSignIn');
+      const $tabSignUp = $('#tabSignUp');
+      const $loginForm = $('#loginForm');
+      const $registerForm = $('#registerForm');
+      const $alertBox = $('#authAlert');
 
-      try {
-        const res = await apiFetch('/api/auth/login', {
-          method: 'POST',
-          body: JSON.stringify({ email, password, role: 'student' }),
-        });
-        AuthStorage.save(res.token, res.user);
-        window.location.href = '/student-dashboard.html';
-      } catch (err) {
-        showAlert(alertBox, err.message);
-      } finally {
-        btn.disabled = false;
-        btn.textContent = 'Sign In to Student Portal';
-      }
-    });
+      $tabSignIn.on('click', function () {
+        $tabSignIn.addClass('active');
+        $tabSignUp.removeClass('active');
+        $loginForm.show();
+        $registerForm.hide();
+        hideAlert($alertBox);
+      });
 
-    registerForm.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      hideAlert(alertBox);
-      const fullName = document.getElementById('regName').value.trim();
-      const email = document.getElementById('regEmail').value.trim();
-      const password = document.getElementById('regPassword').value;
+      $tabSignUp.on('click', function () {
+        $tabSignUp.addClass('active');
+        $tabSignIn.removeClass('active');
+        $registerForm.show();
+        $loginForm.hide();
+        hideAlert($alertBox);
+      });
 
-      if (fullName.length < 2) return showAlert(alertBox, 'Full name must be at least 2 characters.');
-      if (!email.includes('@')) return showAlert(alertBox, 'Please enter a valid email address.');
-      if (password.length < 6) return showAlert(alertBox, 'Password must be at least 6 characters.');
+      $('#fillDemoStudent').on('click', function () {
+        $('#loginEmail').val('student@college.edu');
+        $('#loginPassword').val('Student@123');
+      });
 
-      const btn = document.getElementById('regBtn');
-      btn.disabled = true;
-      btn.textContent = 'Creating account...';
+      $loginForm.on('submit', async function (e) {
+        e.preventDefault();
+        hideAlert($alertBox);
+        const email = ($('#loginEmail').val() || '').trim();
+        const password = $('#loginPassword').val() || '';
 
-      try {
-        const res = await apiFetch('/api/auth/register', {
-          method: 'POST',
-          body: JSON.stringify({ fullName, email, password }),
-        });
-        AuthStorage.save(res.token, res.user);
-        window.location.href = '/student-dashboard.html';
-      } catch (err) {
-        showAlert(alertBox, err.message);
-      } finally {
-        btn.disabled = false;
-        btn.textContent = 'Create Student Account';
-      }
+        if (!email || !password) {
+          return showAlert($alertBox, 'Please enter both email and password.');
+        }
+
+        const $btn = $('#loginBtn');
+        $btn.prop('disabled', true).text('Signing in...');
+
+        try {
+          const res = await apiFetch('/api/auth/login', {
+            method: 'POST',
+            body: JSON.stringify({ email, password, role: 'student' }),
+          });
+          AuthStorage.save(res.token, res.user);
+          window.location.href = 'student-dashboard.html';
+        } catch (err) {
+          showAlert($alertBox, err.message);
+        } finally {
+          $btn.prop('disabled', false).text('Sign In to Student Portal');
+        }
+      });
+
+      $registerForm.on('submit', async function (e) {
+        e.preventDefault();
+        hideAlert($alertBox);
+        const fullName = ($('#regName').val() || '').trim();
+        const email = ($('#regEmail').val() || '').trim();
+        const password = $('#regPassword').val() || '';
+
+        if (fullName.length < 2) return showAlert($alertBox, 'Full name must be at least 2 characters.');
+        if (!email.includes('@')) return showAlert($alertBox, 'Please enter a valid email address.');
+        if (password.length < 6) return showAlert($alertBox, 'Password must be at least 6 characters.');
+
+        const $btn = $('#regBtn');
+        $btn.prop('disabled', true).text('Creating account...');
+
+        try {
+          const res = await apiFetch('/api/auth/register', {
+            method: 'POST',
+            body: JSON.stringify({ fullName, email, password }),
+          });
+          AuthStorage.save(res.token, res.user);
+          window.location.href = 'student-dashboard.html';
+        } catch (err) {
+          showAlert($alertBox, err.message);
+        } finally {
+          $btn.prop('disabled', false).text('Create Student Account');
+        }
+      });
     });
   </script>
 </body>

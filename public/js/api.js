@@ -1,4 +1,11 @@
-const API_BASE = '';
+const API_BASE = (() => {
+  const path = window.location.pathname || '';
+  const idx = path.indexOf('/public/');
+  if (idx !== -1) {
+    return path.slice(0, idx + '/public'.length);
+  }
+  return '';
+})();
 
 const AuthStorage = {
   getToken() {
@@ -21,28 +28,34 @@ const AuthStorage = {
   },
 };
 
-async function apiFetch(path, options = {}) {
+function apiFetch(path, options = {}) {
   const token = AuthStorage.getToken();
   const headers = {
-    'Content-Type': 'application/json',
     ...(options.headers || {}),
   };
   if (token) {
     headers.Authorization = `Bearer ${token}`;
   }
 
-  const res = await fetch(`${API_BASE}${path}`, {
-    ...options,
-    headers,
+  return new Promise((resolve, reject) => {
+    $.ajax({
+      url: `${API_BASE}${path}`,
+      method: options.method || 'GET',
+      contentType: 'application/json',
+      dataType: 'json',
+      headers,
+      data: options.body !== undefined ? options.body : undefined,
+    })
+      .done((data) => resolve(data))
+      .fail((xhr) => {
+        const msg =
+          (xhr.responseJSON && xhr.responseJSON.error) ||
+          'Request failed';
+        const err = new Error(msg);
+        err.status = xhr.status;
+        reject(err);
+      });
   });
-
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    const err = new Error(data.error || 'Request failed');
-    err.status = res.status;
-    throw err;
-  }
-  return data;
 }
 
 function escapeHtml(str) {
@@ -75,13 +88,13 @@ function statusBadge(status) {
 }
 
 function showAlert(el, message, type = 'error') {
-  if (!el) return;
-  el.textContent = message;
-  el.className = `alert show alert-${type}`;
+  const $el = $(el);
+  if (!$el.length) return;
+  $el.text(message).attr('class', `alert show alert-${type}`);
 }
 
 function hideAlert(el) {
-  if (!el) return;
-  el.className = 'alert';
-  el.textContent = '';
+  const $el = $(el);
+  if (!$el.length) return;
+  $el.attr('class', 'alert').text('');
 }

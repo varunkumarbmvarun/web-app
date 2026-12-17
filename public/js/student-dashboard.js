@@ -1,8 +1,8 @@
-(function () {
+$(function () {
   const user = AuthStorage.getUser();
   if (!user || user.role !== 'student' || !AuthStorage.getToken()) {
     AuthStorage.clear();
-    window.location.href = '/student-login.html';
+    window.location.href = 'student-login.html';
     return;
   }
 
@@ -10,44 +10,43 @@
   let currentFeeState = { totalFee: 0, amountPaid: 0, pendingFee: 0 };
   let allPayments = [];
 
-  document.getElementById('studentGreeting').textContent = `Welcome, ${user.full_name}`;
-  document.getElementById('studentEmailBadge').textContent = user.email;
-  document.getElementById('leaveStudentName').value = user.full_name;
-  document.getElementById('admName').value = user.full_name;
-  document.getElementById('admEmail').value = user.email;
+  $('#studentGreeting').text(`Welcome, ${user.full_name}`);
+  $('#studentEmailBadge').text(user.email);
+  $('#leaveStudentName').val(user.full_name);
+  $('#admName').val(user.full_name);
+  $('#admEmail').val(user.email);
 
-  document.getElementById('logoutBtn').addEventListener('click', () => {
+  $('#logoutBtn').on('click', function () {
     AuthStorage.clear();
-    window.location.href = '/student-login.html';
+    window.location.href = 'student-login.html';
   });
 
   // Tab switching
   window.switchTab = function switchTab(tabId) {
-    document.querySelectorAll('#studentTabs .tab-btn').forEach((btn) => {
-      btn.classList.toggle('active', btn.dataset.tab === tabId);
+    $('#studentTabs .tab-btn').each(function () {
+      $(this).toggleClass('active', $(this).data('tab') === tabId);
     });
-    document.querySelectorAll('.tab-panel').forEach((panel) => {
-      panel.classList.toggle('active', panel.id === tabId);
+    $('.tab-panel').each(function () {
+      $(this).toggleClass('active', this.id === tabId);
     });
   };
 
-  document.querySelectorAll('#studentTabs .tab-btn').forEach((btn) => {
-    btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+  $('#studentTabs').on('click', '.tab-btn', function () {
+    switchTab($(this).data('tab'));
   });
 
   // Dynamic Qualifying Exam fields
-  const examSelect = document.getElementById('admQualExam');
-  const dynamicBox = document.getElementById('dynamicExamBox');
+  const $examSelect = $('#admQualExam');
+  const $dynamicBox = $('#dynamicExamBox');
 
   function renderDynamicExamFields(exam, existing = {}) {
     if (!exam) {
-      dynamicBox.style.display = 'none';
-      dynamicBox.innerHTML = '';
+      $dynamicBox.hide().empty();
       return;
     }
-    dynamicBox.style.display = 'grid';
+    $dynamicBox.css('display', 'grid');
     if (exam === '12th / HSC') {
-      dynamicBox.innerHTML = `
+      $dynamicBox.html(`
         <div class="form-group">
           <label for="dynBoard">Education Board <span class="req">*</span></label>
           <input type="text" id="dynBoard" placeholder="e.g., CBSE / ICSE / State Board" value="${escapeHtml(existing.board || '')}" required />
@@ -55,9 +54,9 @@
         <div class="form-group">
           <label for="dynStream">Academic Stream <span class="req">*</span></label>
           <input type="text" id="dynStream" placeholder="e.g., Science (PCM) / Commerce" value="${escapeHtml(existing.stream || '')}" required />
-        </div>`;
+        </div>`);
     } else if (exam === 'Diploma') {
-      dynamicBox.innerHTML = `
+      $dynamicBox.html(`
         <div class="form-group">
           <label for="dynPoly">Polytechnic Institute <span class="req">*</span></label>
           <input type="text" id="dynPoly" placeholder="Institute name" value="${escapeHtml(existing.polytechnic || '')}" required />
@@ -65,9 +64,9 @@
         <div class="form-group">
           <label for="dynBranch">Diploma Branch <span class="req">*</span></label>
           <input type="text" id="dynBranch" placeholder="e.g., Computer Engineering" value="${escapeHtml(existing.branch || '')}" required />
-        </div>`;
+        </div>`);
     } else {
-      dynamicBox.innerHTML = `
+      $dynamicBox.html(`
         <div class="form-group">
           <label for="dynUniv">University Name <span class="req">*</span></label>
           <input type="text" id="dynUniv" placeholder="Previous university" value="${escapeHtml(existing.university || '')}" required />
@@ -75,34 +74,39 @@
         <div class="form-group">
           <label for="dynDegree">Bachelor's Degree <span class="req">*</span></label>
           <input type="text" id="dynDegree" placeholder="e.g., BCA / B.Sc CS" value="${escapeHtml(existing.degree || '')}" required />
-        </div>`;
+        </div>`);
     }
   }
 
-  examSelect.addEventListener('change', () => renderDynamicExamFields(examSelect.value));
+  $examSelect.on('change', function () {
+    renderDynamicExamFields($(this).val());
+  });
 
   // Course preview
-  const courseSelect = document.getElementById('admCourse');
-  const feePreview = document.getElementById('courseFeePreview');
+  const $courseSelect = $('#admCourse');
+  const $feePreview = $('#courseFeePreview');
 
   function updateCoursePreview() {
-    const selected = coursesCatalog.find((c) => c.name === courseSelect.value);
+    const selectedName = $courseSelect.val();
+    const selected = coursesCatalog.find((c) => c.name === selectedName);
     if (!selected) {
-      feePreview.innerHTML = '<span>Course Info</span><strong>Select a course to view fee</strong>';
+      $feePreview.html('<span>Course Info</span><strong>Select a course to view fee</strong>');
       return;
     }
-    feePreview.innerHTML = `<span>${escapeHtml(selected.duration)}</span><strong class="mono">${formatINR(selected.totalFee)}</strong>`;
+    $feePreview.html(
+      `<span>${escapeHtml(selected.duration)}</span><strong class="mono">${formatINR(selected.totalFee)}</strong>`
+    );
   }
-  courseSelect.addEventListener('change', updateCoursePreview);
+  $courseSelect.on('change', updateCoursePreview);
 
   function renderAdmissionSummary(adm) {
-    const card = document.getElementById('admSummaryCard');
+    const $card = $('#admSummaryCard');
     if (!adm) {
-      card.style.display = 'none';
+      $card.hide();
       return;
     }
-    card.style.display = 'block';
-    document.getElementById('admSummaryBody').innerHTML = `
+    $card.show();
+    $('#admSummaryBody').html(`
       <div class="kv-item"><span>Application Reference</span><strong class="mono">${escapeHtml(adm.application_no)}</strong></div>
       <div class="kv-item"><span>Application Status</span><div>${statusBadge(adm.status)}</div></div>
       <div class="kv-item"><span>Student Name</span><strong>${escapeHtml(adm.student_name)}</strong></div>
@@ -111,23 +115,24 @@
       <div class="kv-item"><span>Study Mode</span><strong>${escapeHtml(adm.study_mode)}</strong></div>
       <div class="kv-item"><span>Contact</span><strong>${escapeHtml(adm.mobile)} • ${escapeHtml(adm.email)}</strong></div>
       <div class="kv-item"><span>Address</span><strong>${escapeHtml(adm.address)}</strong></div>
-    `;
+    `);
   }
 
   // Real-time fee remaining calculator
-  const payAmountInput = document.getElementById('payAmount');
-  const remainingCalc = document.getElementById('remainingCalc');
+  const $payAmountInput = $('#payAmount');
+  const $remainingCalc = $('#remainingCalc');
+
   function updateRemainingCalc() {
-    const amt = Number(payAmountInput.value || 0);
+    const amt = Number($payAmountInput.val() || 0);
     const rem = Math.max(0, currentFeeState.pendingFee - (Number.isFinite(amt) && amt > 0 ? amt : 0));
-    remainingCalc.textContent = formatINR(rem);
+    $remainingCalc.text(formatINR(rem));
   }
-  payAmountInput.addEventListener('input', updateRemainingCalc);
+  $payAmountInput.on('input', updateRemainingCalc);
 
   window.openReceiptModal = function openReceiptModal(receiptNo) {
     const p = allPayments.find((x) => x.receipt_no === receiptNo);
     if (!p) return;
-    document.getElementById('receiptModalBody').innerHTML = `
+    $('#receiptModalBody').html(`
       <div class="kv-item"><span>Receipt Number</span><strong class="mono">${escapeHtml(p.receipt_no)}</strong></div>
       <div class="kv-item"><span>Payment Status</span><div>${statusBadge(p.status)}</div></div>
       <div class="kv-item"><span>Student Name</span><strong>${escapeHtml(user.full_name)}</strong></div>
@@ -135,12 +140,12 @@
       <div class="kv-item"><span>Payment Method</span><strong>${escapeHtml(p.payment_method)}</strong></div>
       <div class="kv-item"><span>Remaining Balance</span><strong class="mono">${formatINR(p.remaining_after)}</strong></div>
       <div class="kv-item full" style="grid-column:1/-1;"><span>Paid On</span><strong>${new Date(p.paid_at).toLocaleString('en-IN')}</strong></div>
-    `;
-    document.getElementById('receiptModal').classList.add('show');
+    `);
+    $('#receiptModal').addClass('show');
   };
 
   window.closeReceiptModal = function closeReceiptModal() {
-    document.getElementById('receiptModal').classList.remove('show');
+    $('#receiptModal').removeClass('show');
   };
 
   async function loadAllData() {
@@ -152,12 +157,12 @@
       ]);
 
       coursesCatalog = coursesRes.courses || [];
-      if (courseSelect.options.length <= 1) {
-        coursesCatalog.forEach((c) => {
-          const opt = document.createElement('option');
-          opt.value = c.name;
-          opt.textContent = `${c.name} (${formatINR(c.totalFee)})`;
-          courseSelect.appendChild(opt);
+      if ($courseSelect.find('option').length <= 1) {
+        $.each(coursesCatalog, function (_, c) {
+          $('<option>', {
+            value: c.name,
+            text: `${c.name} (${formatINR(c.totalFee)})`,
+          }).appendTo($courseSelect);
         });
       }
 
@@ -173,56 +178,56 @@
       };
 
       // Dashboard cards
-      document.getElementById('dashAdmStatus').innerHTML = adm ? statusBadge(adm.status) : 'Not Applied';
-      document.getElementById('dashAdmRef').textContent = adm ? adm.application_no : 'Submit Admission tab';
-      document.getElementById('dashTotalFee').textContent = formatINR(fees.totalFee);
-      document.getElementById('dashCourseName').textContent = fees.course;
-      document.getElementById('dashPendingFee').textContent = formatINR(fees.pendingFee);
-      document.getElementById('dashPaidFee').textContent = `Paid: ${formatINR(fees.amountPaid)}`;
-      document.getElementById('dashLeaveCount').textContent = leaves.total;
-      document.getElementById('dashLeaveSub').textContent = `${leaves.pending} Pending • ${leaves.approved} Approved`;
+      $('#dashAdmStatus').html(adm ? statusBadge(adm.status) : 'Not Applied');
+      $('#dashAdmRef').text(adm ? adm.application_no : 'Submit Admission tab');
+      $('#dashTotalFee').text(formatINR(fees.totalFee));
+      $('#dashCourseName').text(fees.course);
+      $('#dashPendingFee').text(formatINR(fees.pendingFee));
+      $('#dashPaidFee').text(`Paid: ${formatINR(fees.amountPaid)}`);
+      $('#dashLeaveCount').text(leaves.total);
+      $('#dashLeaveSub').text(`${leaves.pending} Pending • ${leaves.approved} Approved`);
 
       // Fee tab cards
-      document.getElementById('feeTotalVal').textContent = formatINR(fees.totalFee);
-      document.getElementById('feeCourseLabel').textContent = fees.course;
-      document.getElementById('feePaidVal').textContent = formatINR(fees.amountPaid);
-      document.getElementById('feePendingVal').textContent = formatINR(fees.pendingFee);
+      $('#feeTotalVal').text(formatINR(fees.totalFee));
+      $('#feeCourseLabel').text(fees.course);
+      $('#feePaidVal').text(formatINR(fees.amountPaid));
+      $('#feePendingVal').text(formatINR(fees.pendingFee));
       updateRemainingCalc();
 
       // Pre-fill Admission & Profile
       if (adm) {
-        document.getElementById('admName').value = adm.student_name;
-        document.getElementById('admDob').value = adm.dob;
-        document.getElementById('admGender').value = adm.gender;
-        document.getElementById('admEmail').value = adm.email;
-        document.getElementById('admMobile').value = adm.mobile;
-        document.getElementById('admStudyMode').value = adm.study_mode;
-        document.getElementById('admAddress').value = adm.address;
-        document.getElementById('admQualExam').value = adm.qualifying_exam;
-        document.getElementById('admScore').value = adm.academic_score;
+        $('#admName').val(adm.student_name);
+        $('#admDob').val(adm.dob);
+        $('#admGender').val(adm.gender);
+        $('#admEmail').val(adm.email);
+        $('#admMobile').val(adm.mobile);
+        $('#admStudyMode').val(adm.study_mode);
+        $('#admAddress').val(adm.address);
+        $examSelect.val(adm.qualifying_exam);
+        $('#admScore').val(adm.academic_score);
         renderDynamicExamFields(adm.qualifying_exam, adm.dynamic_details || {});
-        courseSelect.value = adm.course;
+        $courseSelect.val(adm.course);
         updateCoursePreview();
         renderAdmissionSummary(adm);
 
         // Profile tab
-        document.getElementById('profMobile').value = adm.mobile;
-        document.getElementById('profStudyMode').value = adm.study_mode;
-        document.getElementById('profAddress').value = adm.address;
-        document.getElementById('profileDetailsGrid').innerHTML = `
+        $('#profMobile').val(adm.mobile);
+        $('#profStudyMode').val(adm.study_mode);
+        $('#profAddress').val(adm.address);
+        $('#profileDetailsGrid').html(`
           <div class="kv-item"><span>Full Name</span><strong>${escapeHtml(adm.student_name)}</strong></div>
           <div class="kv-item"><span>Application No</span><strong class="mono">${escapeHtml(adm.application_no)}</strong></div>
           <div class="kv-item"><span>Email</span><strong>${escapeHtml(adm.email)}</strong></div>
           <div class="kv-item"><span>Course</span><strong>${escapeHtml(adm.course)}</strong></div>
           <div class="kv-item"><span>Qualifying Exam</span><strong>${escapeHtml(adm.qualifying_exam)} (${escapeHtml(adm.academic_score)})</strong></div>
           <div class="kv-item"><span>Admission Status</span><div>${statusBadge(adm.status)}</div></div>
-        `;
+        `);
       } else {
-        document.getElementById('profileDetailsGrid').innerHTML = `
+        $('#profileDetailsGrid').html(`
           <div class="kv-item"><span>Full Name</span><strong>${escapeHtml(user.full_name)}</strong></div>
           <div class="kv-item"><span>Email</span><strong>${escapeHtml(user.email)}</strong></div>
           <div class="kv-item" style="grid-column:1/-1;"><span>Admission Record</span><strong>Not submitted yet. Please fill out the Admission tab first.</strong></div>
-        `;
+        `);
       }
 
       // Leave history
@@ -241,11 +246,12 @@
             )
             .join('')
         : '<tr><td colspan="5">No leave applications submitted yet.</td></tr>';
-      document.getElementById('leaveHistoryBody').innerHTML = leaveRows;
+      $('#leaveHistoryBody').html(leaveRows);
 
       // Status Tab Tables
-      document.getElementById('statusAdmBody').innerHTML = adm
-        ? `<tr>
+      $('#statusAdmBody').html(
+        adm
+          ? `<tr>
             <td class="mono">${escapeHtml(adm.application_no)}</td>
             <td>${escapeHtml(adm.course)}</td>
             <td>${escapeHtml(adm.study_mode)}</td>
@@ -253,12 +259,14 @@
             <td>${statusBadge(adm.status)}</td>
             <td>${escapeHtml(adm.admin_remarks || '—')}</td>
           </tr>`
-        : '<tr><td colspan="6">No admission application submitted yet.</td></tr>';
+          : '<tr><td colspan="6">No admission application submitted yet.</td></tr>'
+      );
 
-      document.getElementById('statusPayBody').innerHTML = allPayments.length
-        ? allPayments
-            .map(
-              (p) => `
+      $('#statusPayBody').html(
+        allPayments.length
+          ? allPayments
+              .map(
+                (p) => `
           <tr>
             <td class="mono">${escapeHtml(p.receipt_no)}</td>
             <td class="mono">${formatINR(p.amount)}</td>
@@ -267,14 +275,16 @@
             <td>${formatDate(p.paid_at)}</td>
             <td><button class="btn btn-sm" onclick="openReceiptModal('${escapeHtml(p.receipt_no)}')">View Receipt</button></td>
           </tr>`
-            )
-            .join('')
-        : '<tr><td colspan="6">No fee payments recorded yet.</td></tr>';
+              )
+              .join('')
+          : '<tr><td colspan="6">No fee payments recorded yet.</td></tr>'
+      );
 
-      document.getElementById('statusLeaveBody').innerHTML = allLeaves.length
-        ? allLeaves
-            .map(
-              (l) => `
+      $('#statusLeaveBody').html(
+        allLeaves.length
+          ? allLeaves
+              .map(
+                (l) => `
           <tr>
             <td class="mono">${escapeHtml(l.leave_ref)}</td>
             <td>${escapeHtml(l.leave_type)}</td>
@@ -282,178 +292,181 @@
             <td>${statusBadge(l.status)}</td>
             <td>${escapeHtml(l.admin_remarks || '—')}</td>
           </tr>`
-            )
-            .join('')
-        : '<tr><td colspan="5">No leave requests found.</td></tr>';
+              )
+              .join('')
+          : '<tr><td colspan="5">No leave requests found.</td></tr>'
+      );
     } catch (err) {
       if (err.status === 401 || err.status === 403) {
         AuthStorage.clear();
-        window.location.href = '/student-login.html';
+        window.location.href = 'student-login.html';
       }
       console.error(err);
     }
   }
 
   // Admission Submit
-  document.getElementById('admissionForm').addEventListener('submit', async (e) => {
+  $('#admissionForm').on('submit', async function (e) {
     e.preventDefault();
-    const alertEl = document.getElementById('admAlert');
-    hideAlert(alertEl);
+    const $alertEl = $('#admAlert');
+    hideAlert($alertEl);
 
-    const exam = examSelect.value;
+    const exam = $examSelect.val();
     const dynamicDetails = {};
     if (exam === '12th / HSC') {
-      dynamicDetails.board = document.getElementById('dynBoard')?.value.trim() || '';
-      dynamicDetails.stream = document.getElementById('dynStream')?.value.trim() || '';
+      dynamicDetails.board = ($('#dynBoard').val() || '').trim();
+      dynamicDetails.stream = ($('#dynStream').val() || '').trim();
     } else if (exam === 'Diploma') {
-      dynamicDetails.polytechnic = document.getElementById('dynPoly')?.value.trim() || '';
-      dynamicDetails.branch = document.getElementById('dynBranch')?.value.trim() || '';
+      dynamicDetails.polytechnic = ($('#dynPoly').val() || '').trim();
+      dynamicDetails.branch = ($('#dynBranch').val() || '').trim();
     } else if (exam === "Bachelor's Degree") {
-      dynamicDetails.university = document.getElementById('dynUniv')?.value.trim() || '';
-      dynamicDetails.degree = document.getElementById('dynDegree')?.value.trim() || '';
+      dynamicDetails.university = ($('#dynUniv').val() || '').trim();
+      dynamicDetails.degree = ($('#dynDegree').val() || '').trim();
     }
 
     const payload = {
-      studentName: document.getElementById('admName').value.trim(),
-      dob: document.getElementById('admDob').value,
-      gender: document.getElementById('admGender').value,
-      email: document.getElementById('admEmail').value.trim(),
-      mobile: document.getElementById('admMobile').value.trim(),
-      studyMode: document.getElementById('admStudyMode').value,
-      address: document.getElementById('admAddress').value.trim(),
+      studentName: ($('#admName').val() || '').trim(),
+      dob: $('#admDob').val(),
+      gender: $('#admGender').val(),
+      email: ($('#admEmail').val() || '').trim(),
+      mobile: ($('#admMobile').val() || '').trim(),
+      studyMode: $('#admStudyMode').val(),
+      address: ($('#admAddress').val() || '').trim(),
       qualifyingExam: exam,
-      academicScore: document.getElementById('admScore').value.trim(),
-      course: courseSelect.value,
+      academicScore: ($('#admScore').val() || '').trim(),
+      course: $courseSelect.val(),
       dynamicDetails,
     };
 
-    if (!payload.studentName || !payload.dob || !payload.gender || !payload.email || !payload.mobile || !payload.address || !payload.qualifyingExam || !payload.academicScore || !payload.course) {
-      return showAlert(alertEl, 'Please fill in all mandatory fields marked with *.');
+    if (
+      !payload.studentName ||
+      !payload.dob ||
+      !payload.gender ||
+      !payload.email ||
+      !payload.mobile ||
+      !payload.address ||
+      !payload.qualifyingExam ||
+      !payload.academicScore ||
+      !payload.course
+    ) {
+      return showAlert($alertEl, 'Please fill in all mandatory fields marked with *.');
     }
 
-    const btn = document.getElementById('admSubmitBtn');
-    btn.disabled = true;
-    btn.textContent = 'Submitting...';
+    const $btn = $('#admSubmitBtn');
+    $btn.prop('disabled', true).text('Submitting...');
     try {
       const res = await apiFetch('/api/student/admission', {
         method: 'POST',
         body: JSON.stringify(payload),
       });
-      showAlert(alertEl, `${res.message} Reference: ${res.admission.application_no}`, 'success');
+      showAlert($alertEl, `${res.message} Reference: ${res.admission.application_no}`, 'success');
       await loadAllData();
     } catch (err) {
-      showAlert(alertEl, err.message);
+      showAlert($alertEl, err.message);
     } finally {
-      btn.disabled = false;
-      btn.textContent = 'Submit Admission Application';
+      $btn.prop('disabled', false).text('Submit Admission Application');
     }
   });
 
   // Fee Payment Submit
-  document.getElementById('feeForm').addEventListener('submit', async (e) => {
+  $('#feeForm').on('submit', async function (e) {
     e.preventDefault();
-    const alertEl = document.getElementById('feeAlert');
-    hideAlert(alertEl);
+    const $alertEl = $('#feeAlert');
+    hideAlert($alertEl);
 
-    const amount = Number(payAmountInput.value);
-    const paymentMethod = document.getElementById('payMethod').value;
+    const amount = Number($payAmountInput.val());
+    const paymentMethod = $('#payMethod').val();
 
     if (!Number.isFinite(amount) || amount <= 0) {
-      return showAlert(alertEl, 'Please enter a valid positive payment amount.');
+      return showAlert($alertEl, 'Please enter a valid positive payment amount.');
     }
 
-    const btn = document.getElementById('paySubmitBtn');
-    btn.disabled = true;
-    btn.textContent = 'Processing Payment...';
+    const $btn = $('#paySubmitBtn');
+    $btn.prop('disabled', true).text('Processing Payment...');
 
     try {
       const res = await apiFetch('/api/student/fees/pay', {
         method: 'POST',
         body: JSON.stringify({ amount, paymentMethod }),
       });
-      showAlert(alertEl, `Payment successful! Receipt: ${res.payment.receipt_no}`, 'success');
-      payAmountInput.value = '';
+      showAlert($alertEl, `Payment successful! Receipt: ${res.payment.receipt_no}`, 'success');
+      $payAmountInput.val('');
       await loadAllData();
       openReceiptModal(res.payment.receipt_no);
     } catch (err) {
-      showAlert(alertEl, err.message);
+      showAlert($alertEl, err.message);
     } finally {
-      btn.disabled = false;
-      btn.textContent = 'Process Payment & Generate Receipt';
+      $btn.prop('disabled', false).text('Process Payment & Generate Receipt');
     }
   });
 
   // Leave Submit
-  document.getElementById('leaveForm').addEventListener('submit', async (e) => {
+  $('#leaveForm').on('submit', async function (e) {
     e.preventDefault();
-    const alertEl = document.getElementById('leaveAlert');
-    hideAlert(alertEl);
+    const $alertEl = $('#leaveAlert');
+    hideAlert($alertEl);
 
-    const leaveType = document.getElementById('leaveType').value;
-    const startDate = document.getElementById('leaveStart').value;
-    const endDate = document.getElementById('leaveEnd').value;
-    const reason = document.getElementById('leaveReason').value.trim();
+    const leaveType = $('#leaveType').val();
+    const startDate = $('#leaveStart').val();
+    const endDate = $('#leaveEnd').val();
+    const reason = ($('#leaveReason').val() || '').trim();
 
     if (!leaveType || !startDate || !endDate || !reason) {
-      return showAlert(alertEl, 'All leave application fields are required.');
+      return showAlert($alertEl, 'All leave application fields are required.');
     }
     if (new Date(endDate) < new Date(startDate)) {
-      return showAlert(alertEl, 'End date cannot be earlier than start date.');
+      return showAlert($alertEl, 'End date cannot be earlier than start date.');
     }
 
-    const btn = document.getElementById('leaveSubmitBtn');
-    btn.disabled = true;
-    btn.textContent = 'Submitting...';
+    const $btn = $('#leaveSubmitBtn');
+    $btn.prop('disabled', true).text('Submitting...');
 
     try {
       const res = await apiFetch('/api/student/leave', {
         method: 'POST',
         body: JSON.stringify({ leaveType, startDate, endDate, reason }),
       });
-      showAlert(alertEl, `Leave request submitted! Ref: ${res.leave.leave_ref}`, 'success');
-      document.getElementById('leaveForm').reset();
-      document.getElementById('leaveStudentName').value = user.full_name;
+      showAlert($alertEl, `Leave request submitted! Ref: ${res.leave.leave_ref}`, 'success');
+      $('#leaveForm')[0].reset();
+      $('#leaveStudentName').val(user.full_name);
       await loadAllData();
     } catch (err) {
-      showAlert(alertEl, err.message);
+      showAlert($alertEl, err.message);
     } finally {
-      btn.disabled = false;
-      btn.textContent = 'Submit Leave Request';
+      $btn.prop('disabled', false).text('Submit Leave Request');
     }
   });
 
   // Profile Update Submit
-  document.getElementById('profileForm').addEventListener('submit', async (e) => {
+  $('#profileForm').on('submit', async function (e) {
     e.preventDefault();
-    const alertEl = document.getElementById('profileAlert');
-    hideAlert(alertEl);
+    const $alertEl = $('#profileAlert');
+    hideAlert($alertEl);
 
-    const mobile = document.getElementById('profMobile').value.trim();
-    const studyMode = document.getElementById('profStudyMode').value;
-    const address = document.getElementById('profAddress').value.trim();
+    const mobile = ($('#profMobile').val() || '').trim();
+    const studyMode = $('#profStudyMode').val();
+    const address = ($('#profAddress').val() || '').trim();
 
     if (!mobile || !address) {
-      return showAlert(alertEl, 'Mobile number and address are required.');
+      return showAlert($alertEl, 'Mobile number and address are required.');
     }
 
-    const btn = document.getElementById('profSubmitBtn');
-    btn.disabled = true;
-    btn.textContent = 'Saving...';
+    const $btn = $('#profSubmitBtn');
+    $btn.prop('disabled', true).text('Saving...');
 
     try {
       const res = await apiFetch('/api/student/profile', {
         method: 'PUT',
         body: JSON.stringify({ mobile, studyMode, address }),
       });
-      showAlert(alertEl, res.message, 'success');
+      showAlert($alertEl, res.message, 'success');
       await loadAllData();
     } catch (err) {
-      showAlert(alertEl, err.message);
+      showAlert($alertEl, err.message);
     } finally {
-      btn.disabled = false;
-      btn.textContent = 'Save Profile Changes';
+      $btn.prop('disabled', false).text('Save Profile Changes');
     }
   });
 
   loadAllData();
-})();
+});

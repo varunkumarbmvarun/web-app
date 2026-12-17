@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>JYOTHY INSTITUTE OF TECHNOLOGY | Integrated College Management & Student Services Portal</title>
-  <link rel="stylesheet" href="/css/glass.css" />
+  <link rel="stylesheet" href="css/glass.css" />
   <style>
     .hero {
       padding: 44px 36px;
@@ -96,7 +96,7 @@
 
   <div class="app-shell">
     <header class="topbar glass">
-      <a href="/" class="brand">
+      <a href="./" class="brand">
         <div class="brand-logo">
           <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2">
             <path d="M22 10v6M2 10l10-5 10 5-10 5z"/>
@@ -109,8 +109,8 @@
         </div>
       </a>
       <nav class="nav-actions">
-        <a href="/student-login.html" class="btn btn-primary">Student Login</a>
-        <a href="/admin-login.html" class="btn">Admin Login</a>
+        <a href="student-login.html" class="btn btn-primary">Student Login</a>
+        <a href="admin-login.html" class="btn">Admin Login</a>
       </nav>
     </header>
 
@@ -124,8 +124,8 @@
             applications, manage your student profile, and track every request in real time.
           </p>
           <div style="display:flex; gap:12px; flex-wrap:wrap;">
-            <a href="/student-login.html" class="btn btn-primary">Enter Student Portal</a>
-            <a href="/admin-login.html" class="btn">Administrator Sign In</a>
+            <a href="student-login.html" class="btn btn-primary">Enter Student Portal</a>
+            <a href="admin-login.html" class="btn">Administrator Sign In</a>
           </div>
         </div>
 
@@ -136,7 +136,7 @@
               <span class="badge badge-info">Students</span>
             </h3>
             <p>Online admission & registration, fee calculator & receipts, leave requests, and profile updates.</p>
-            <a href="/student-login.html" class="btn btn-primary btn-sm">Student Login / Register →</a>
+            <a href="student-login.html" class="btn btn-primary btn-sm">Student Login / Register →</a>
           </div>
           <div class="portal-card glass-subtle">
             <h3>
@@ -144,7 +144,7 @@
               <span class="badge badge-pending">Staff / Admin</span>
             </h3>
             <p>Review & approve admissions, manage leave approvals, and audit student fee collections.</p>
-            <a href="/admin-login.html" class="btn btn-sm">Admin Login →</a>
+            <a href="admin-login.html" class="btn btn-sm">Admin Login →</a>
           </div>
         </div>
       </section>
@@ -166,7 +166,7 @@
 
       <section class="panel-card glass" style="margin-top:24px;">
         <h3 class="panel-title">Offered Programs & Fee Structure</h3>
-        <p class="panel-sub">Live course catalog served from the Express backend</p>
+        <p class="panel-sub">Live course catalog served from the backend API</p>
         <div class="table-wrap">
           <table>
             <thead>
@@ -185,13 +185,13 @@
     </main>
   </div>
 
-  <script src="/js/api.js"></script>
+  <script src="https://code.jquery.com/jquery-3.7.1.min.js" integrity="sha256-/JqT3SQfawRcv/BIHPThkBvs0OEvtFFmqPF/lYI/Cxo=" crossorigin="anonymous"></script>
+  <script src="js/api.js"></script>
   <script>
-    (async function loadCourses() {
+    $(async function () {
       try {
         const data = await apiFetch('/api/courses');
-        const tbody = document.getElementById('coursesBody');
-        tbody.innerHTML = data.courses
+        const rows = (data.courses || [])
           .map(
             (c) => `
             <tr>
@@ -201,10 +201,11 @@
             </tr>`
           )
           .join('');
+        $('#coursesBody').html(rows);
       } catch (e) {
-        document.getElementById('coursesBody').innerHTML = '<tr><td colspan="3">Unable to load courses.</td></tr>';
+        $('#coursesBody').html('<tr><td colspan="3">Unable to load courses.</td></tr>');
       }
-    })();
+    });
   </script>
 </body>
 </html>
